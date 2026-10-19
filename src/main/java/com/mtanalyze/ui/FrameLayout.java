@@ -18,7 +18,6 @@ package com.mtanalyze.ui;
 import com.mtanalyze.ui.view.PanelDecor;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import javax.swing.text.JTextComponent;
 import java.awt.*;
 import java.util.function.Consumer;
@@ -27,19 +26,6 @@ import java.util.function.Consumer;
 public final class FrameLayout {
 
     private FrameLayout() {}
-
-    /** Flat ✕ close button (no border/fill, 20×20). Calls {@code onClose} on click. */
-    public static JButton makeCloseButton(Runnable onClose) {
-        JButton btn = new JButton("✕");
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.setContentAreaFilled(false);
-        btn.setOpaque(false);
-        btn.setFont(btn.getFont().deriveFont(10f));
-        btn.setPreferredSize(new Dimension(20, 20));
-        btn.addActionListener(e -> onClose.run());
-        return btn;
-    }
 
     /**
      * Wires copy/cut/paste actions from {@code src} onto pre-created menu items,
@@ -69,71 +55,18 @@ public final class FrameLayout {
         return btn;
     }
 
-    /**
-     * Wraps {@code content} in a titled card with a section header and close button.
-     * {@code onClose} is invoked when the close button is clicked.
-     * {@code extraBtns} appear left of the close button.
-     */
-    public static JPanel wrapDetailCard(JComponent content, String title,
-                                        Runnable onClose, JButton... extraBtns) {
-        JLabel label = new JLabel(title);
-        label.setFont(label.getFont().deriveFont(Font.BOLD));
-        return wrapDetailCard(content, label, onClose, extraBtns);
-    }
-
-    // -----------------------------------------------------------------------
-    // Progress dialog
-    // -----------------------------------------------------------------------
-
-    /** Returned by {@link #buildProgressDialog}; use {@link #runWorker} to launch. */
-    public record ProgressDialog(JDialog dialog, JButton cancelBtn) {
-        public void runWorker(SwingWorker<?, ?> worker) {
-            cancelBtn.addActionListener(e -> worker.cancel(true));
-            worker.execute();
-            dialog.setVisible(true);
-        }
-    }
-
-    /**
-     * Builds a modal progress dialog containing {@code bar} and a Cancel button.
-     * Configure the bar before passing it in; call {@link ProgressDialog#runWorker} to show.
-     */
-    public static ProgressDialog buildProgressDialog(Frame owner, String title, String label, JProgressBar bar) {
-        JButton cancelBtn = new JButton("Cancel");
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        btnPanel.add(cancelBtn);
-
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.setBorder(new EmptyBorder(12, 12, 12, 12));
-        panel.add(new JLabel(label), BorderLayout.NORTH);
-        panel.add(bar,              BorderLayout.CENTER);
-        panel.add(btnPanel,         BorderLayout.SOUTH);
-        panel.setPreferredSize(new Dimension(360, 110));
-
-        JDialog dialog = new JDialog(owner, title, true);
-        dialog.setContentPane(panel);
-        dialog.pack();
-        dialog.setResizable(false);
-        dialog.setLocationRelativeTo(owner);
-        return new ProgressDialog(dialog, cancelBtn);
-    }
-
     // -----------------------------------------------------------------------
     // Detail card wrappers
     // -----------------------------------------------------------------------
 
-    /** Overload accepting a pre-built {@code JLabel} as the title. */
-    public static JPanel wrapDetailCard(JComponent content, JLabel titleLabel,
-                                        Runnable onClose, JButton... extraBtns) {
-        JButton closeBtn = makeCloseButton(onClose);
-
+    /** Puts {@code content} below a slim right-aligned header row holding {@code buttons}. */
+    public static JPanel withHeaderButtons(JComponent content, JButton... buttons) {
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 2));
         btns.setOpaque(false);
-        for (JButton b : extraBtns) btns.add(b);
-        btns.add(closeBtn);
+        for (JButton b : buttons) btns.add(b);
 
         JPanel wrapper = new JPanel(new BorderLayout(0, 0));
-        wrapper.add(PanelDecor.buildSectionHeader(titleLabel, btns), BorderLayout.NORTH);
+        wrapper.add(PanelDecor.buildSectionHeader(btns), BorderLayout.NORTH);
         wrapper.add(content, BorderLayout.CENTER);
         return wrapper;
     }

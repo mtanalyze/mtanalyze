@@ -6,7 +6,7 @@
 
     <groupId>com.mtanalyze</groupId>
     <artifactId>mtanalyze</artifactId>
-    <version>1.1.1</version>
+    <version>1.2.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>MT Analyze</name>
@@ -46,17 +46,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
-    <dependencyManagement>
-        <dependencies>
-            <!-- Transitiv via poi-ooxml; auf fixe Version wegen CVE-2026-49844 angehoben -->
-            <dependency>
-                <groupId>org.apache.logging.log4j</groupId>
-                <artifactId>log4j-api</artifactId>
-                <version>2.26.1</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
-
     <dependencies>
         <dependency>
             <groupId>com.prowidesoftware</groupId>
@@ -67,11 +56,6 @@
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>
             <version>3.7.2</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.poi</groupId>
-            <artifactId>poi-ooxml</artifactId>
-            <version>5.5.1</version>
         </dependency>
     </dependencies>
 
@@ -123,13 +107,6 @@
                                         <exclude>META-INF/MANIFEST.MF</exclude>
                                         <exclude>META-INF/versions/*/module-info.class</exclude>
                                         <exclude>module-info.class</exclude>
-                                    </excludes>
-                                </filter>
-                                <!-- Remove rogue Maven Plugin metadata bundled inside xmlbeans -->
-                                <filter>
-                                    <artifact>org.apache.xmlbeans:xmlbeans</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/maven/**</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
@@ -194,12 +171,6 @@
                                                 <exclude>META-INF/MANIFEST.MF</exclude>
                                                 <exclude>META-INF/versions/*/module-info.class</exclude>
                                                 <exclude>module-info.class</exclude>
-                                            </excludes>
-                                        </filter>
-                                        <filter>
-                                            <artifact>org.apache.xmlbeans:xmlbeans</artifact>
-                                            <excludes>
-                                                <exclude>META-INF/maven/**</exclude>
                                             </excludes>
                                         </filter>
                                     </filters>
@@ -272,9 +243,6 @@
                         <configuration>
                             <nvdApiKey>${nvd.api.key}</nvdApiKey>
                             <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
-                            <suppressionFiles>
-                                <suppressionFile>owasp-suppressions.xml</suppressionFile>
-                            </suppressionFiles>
                         </configuration>
                         <executions>
                             <execution>

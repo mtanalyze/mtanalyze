@@ -21,34 +21,26 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 /**
- * A parsed SWIFT message with its provenance metadata.
- * {@code persistedFile} starts as {@code sourceFile} for {@link MessageOrigin#SWIFT_FILE}
- * origins and {@code null} otherwise.  It can be set later when the user exports the message
- * to a SWIFT file.
+ * A parsed SWIFT message together with the file it was loaded from ({@code null} when pasted).
  */
 public class SwiftMessage {
 
     private final AbstractMT      raw;
     private final File            sourceFile;
-    private final MessageOrigin   origin;
-    private final List<Entry>     entries = new ArrayList<>();
+    private final List<LineItem>     lineItems = new ArrayList<>();
 
-    public SwiftMessage(AbstractMT raw, File sourceFile, MessageOrigin origin) {
+    public SwiftMessage(AbstractMT raw, File sourceFile) {
         this.raw        = raw;
         this.sourceFile = sourceFile;
-        this.origin     = Objects.requireNonNull(origin);
     }
 
     public AbstractMT    raw()          { return raw; }
     public File          sourceFile()   { return sourceFile; }
-    public MessageOrigin origin()       { return origin; }
 
-    public List<Entry> entries()         { return Collections.unmodifiableList(entries); }
-    public void addEntry(Entry e)        { entries.add(e); }
-    public void removeEntry(Entry e)     { entries.remove(e); }
+    public List<LineItem> lineItems()         { return Collections.unmodifiableList(lineItems); }
+    public void addLineItem(LineItem e)        { lineItems.add(e); }
 
     /** MT type string, e.g. {@code "MT536"}, or empty if the block 2 is absent. */
     public String mtType() {

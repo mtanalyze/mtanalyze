@@ -15,8 +15,8 @@
  */
 package com.mtanalyze.ui.view;
 
-import com.mtanalyze.model.Entry;
-import com.mtanalyze.model.EntrySelectionListener;
+import com.mtanalyze.model.LineItem;
+import com.mtanalyze.model.LineItemListener;
 import com.mtanalyze.model.SwiftMessage;
 
 import javax.swing.*;
@@ -34,7 +34,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class SourcePanel extends RoundedPanel implements EntrySelectionListener {
+public class SourcePanel extends RoundedPanel implements LineItemListener {
 
     private static final Pattern HL_BLOCK = Pattern.compile(
         "\\{[0-9A-Z]+:[^}\n]*}|-}");
@@ -158,11 +158,11 @@ public class SourcePanel extends RoundedPanel implements EntrySelectionListener 
     }
 
     // -----------------------------------------------------------------------
-    // EntrySelectionListener
+    // LineItemListener
     // -----------------------------------------------------------------------
 
-    @Override public void onSingleEntry(Entry entry, SwiftMessage message) { showMessage(message.raw().message()); }
-    @Override public void onMultipleEntries(List<Entry> entries)           { clear(); }
+    @Override public void onSingleLineItem(LineItem entry, SwiftMessage message) { showMessage(message.raw().message()); }
+    @Override public void onMultipleLineItems(List<LineItem> entries)           { clear(); }
     @Override public void onDeselect()                                     { clear(); }
 
     // -----------------------------------------------------------------------

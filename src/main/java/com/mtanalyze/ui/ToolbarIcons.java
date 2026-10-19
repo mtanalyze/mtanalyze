@@ -311,15 +311,6 @@ public final class ToolbarIcons {
 
     // ── Search & Filter ───────────────────────────────────────────────
 
-    public static Icon menuSearch() {
-        return makeMenuIcon((g, c) -> {
-            g.setColor(c);
-            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawOval(1, 1, 9, 9);
-            g.drawLine(9, 9, 14, 14);
-        });
-    }
-
     public static Icon menuFilterAdd() {
         return makeMenuIcon((g, c) -> {
             g.setColor(COLOR_FILTER);
@@ -344,57 +335,7 @@ public final class ToolbarIcons {
 
     // ── Export / Delete ───────────────────────────────────────────────
 
-    public static Icon menuExport() {
-        return makeMenuIcon((g, c) -> {
-            g.setColor(c);
-            g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawRoundRect(2, 8, 12, 7, 2, 2);
-            g.setColor(COLOR_EXPORT);
-            g.drawLine(8, 1, 8, 9);
-            g.fillPolygon(new int[]{5, 8, 11}, new int[]{4, 1, 4}, 3);
-        });
-    }
-
-    public static Icon menuDelete() {
-        return makeMenuIcon((g, c) -> {
-            g.setColor(COLOR_DESTRUCTIVE);
-            g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawLine(2, 4, 14, 4);
-            g.drawRoundRect(5, 2, 6, 3, 1, 1);
-            g.drawRoundRect(3, 4, 10, 11, 1, 1);
-            g.drawLine(6, 6,  6, 13);
-            g.drawLine(8, 6,  8, 13);
-            g.drawLine(10, 6, 10, 13);
-        });
-    }
-
     // ── Context menus ──────────────────────────────────────────────────────
-
-    public static Icon menuImportDir() {
-        return makeMenuIcon((g, c) -> {
-            g.setColor(c);
-            g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawRoundRect(1, 7, 9, 8, 1, 1);
-            Path2D.Float tab = new Path2D.Float();
-            tab.moveTo(1, 7); tab.lineTo(1, 5); tab.lineTo(4, 5); tab.lineTo(6, 7);
-            g.draw(tab);
-            g.setColor(COLOR_EXPORT);
-            g.drawLine(13, 2, 13, 11);
-            g.fillPolygon(new int[]{10, 13, 15}, new int[]{8, 12, 8}, 3);
-        });
-    }
-
-    public static Icon menuAddDict() {
-        return makeMenuIcon((g, c) -> {
-            g.setColor(c);
-            g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawRoundRect(2, 1, 12, 14, 1, 1);
-            g.drawLine(5, 1, 5, 15);
-            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawLine(9, 6, 9, 11);
-            g.drawLine(6, 8, 12, 8);
-        });
-    }
 
     // ── File actions ──────────────────────────────────────────────────
 
@@ -438,6 +379,15 @@ public final class ToolbarIcons {
         return makeMenuIcon((g, c) -> {
             g.setColor(c);
             drawGear(g, 8, 8, 6, new double[]{6.5, 4.5, 2.3, Math.PI / 6 * 0.4});
+        });
+    }
+
+    public static Icon menuClose() {
+        return makeMenuIcon((g, c) -> {
+            g.setColor(c);
+            g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawLine(3, 3, 13, 13);
+            g.drawLine(13, 3, 3, 13);
         });
     }
 
@@ -506,10 +456,12 @@ public final class ToolbarIcons {
     @FunctionalInterface
     private interface IconPainter { void paint(Graphics2D g, Component c, int x, int y); }
 
-    private static Icon makeThemedIcon(int w, int h, IconPainter painter) {
+    private static final int THEMED_SIZE = 20;
+
+    private static Icon makeThemedIcon(IconPainter painter) {
         return new Icon() {
-            @Override public int getIconWidth()  { return w; }
-            @Override public int getIconHeight() { return h; }
+            @Override public int getIconWidth()  { return THEMED_SIZE; }
+            @Override public int getIconHeight() { return THEMED_SIZE; }
             @Override public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -519,18 +471,8 @@ public final class ToolbarIcons {
         };
     }
 
-    public static Icon clipboardIcon() {
-        return makeThemedIcon(16, 18, (g2, c, x, y) -> {
-            g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.drawRect(x + 1, y + 3, 13, 14);
-            g2.drawRoundRect(x + 4, y + 1, 7, 4, 2, 2);
-            g2.drawLine(x + 4, y + 8,  x + 10, y + 8);
-            g2.drawLine(x + 4, y + 12, x + 10, y + 12);
-        });
-    }
-
     public static Icon diffIcon() {
-        return makeThemedIcon(20, 20, (g2, c, x, y) -> {
+        return makeThemedIcon((g2, c, x, y) -> {
             g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawRect(x + 1, y + 3, 7, 14);
             g2.drawRect(x + 12, y + 3, 7, 14);
@@ -542,7 +484,7 @@ public final class ToolbarIcons {
     }
 
     public static Icon sourceIcon() {
-        return makeThemedIcon(20, 20, (g2, c, x, y) -> {
+        return makeThemedIcon((g2, c, x, y) -> {
             g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             int[] px = { x+2, x+13, x+18, x+18, x+2 };
             int[] py = { y+1, y+1,  y+6,  y+19, y+19 };
@@ -556,7 +498,7 @@ public final class ToolbarIcons {
     }
 
     public static Icon tagsIcon() {
-        return makeThemedIcon(20, 20, (g2, c, x, y) -> {
+        return makeThemedIcon((g2, c, x, y) -> {
             g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             int icx = x + 10;
             int icy = y + 10;
@@ -567,7 +509,7 @@ public final class ToolbarIcons {
     }
 
     public static Icon notificationIcon() {
-        return makeThemedIcon(20, 20, (g2, c, x, y) -> {
+        return makeThemedIcon((g2, c, x, y) -> {
             g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawArc(x + 8,  y + 1,  4,  3,  0, 180);
             g2.drawArc(x + 3,  y + 4,  14, 11, 0, 180);

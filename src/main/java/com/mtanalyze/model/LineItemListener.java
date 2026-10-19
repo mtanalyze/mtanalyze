@@ -15,19 +15,10 @@
  */
 package com.mtanalyze.model;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
-/**
- * The central domain object.  Holds all loaded SWIFT messages for the current working session.
- */
-public class Project {
-
-    private final List<SwiftMessage> messages = new ArrayList<>();
-
-    public List<SwiftMessage> messages()           { return Collections.unmodifiableList(messages); }
-    public void addMessage(SwiftMessage m)         { messages.add(m); }
-    public void removeMessage(int index)           { messages.remove(index); }
-    public void clear()                            { messages.clear(); }
+public interface LineItemListener {
+    void onSingleLineItem(LineItem entry, SwiftMessage message);
+    void onMultipleLineItems(List<LineItem> entries);
+    void onDeselect();
 }

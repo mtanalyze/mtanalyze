@@ -28,7 +28,6 @@ final class ImportBatch {
     final Set<String>        knownKeys     = new HashSet<>();
     final List<String>       prowideLog    = new ArrayList<>();
     /** MT type numbers to include (e.g. "536", "548"). Empty = no filter = all types. */
-    final Set<String>        mtTypeFilter  = new HashSet<>();
     int     entryCount;
     int     totalParsed;
     int     errors;

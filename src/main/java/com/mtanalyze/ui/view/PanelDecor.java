@@ -24,7 +24,7 @@ public final class PanelDecor {
     private PanelDecor() { }
 
 
-    public static JPanel buildSectionHeader(JComponent title, JPanel btns) {
+    public static JPanel buildSectionHeader(JPanel btns) {
         JPanel header = new JPanel(new BorderLayout());
         header.setBorder(new javax.swing.border.AbstractBorder() {
             @Override public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
@@ -34,7 +34,6 @@ public final class PanelDecor {
             @Override public Insets getBorderInsets(Component c)              { return new Insets(3, 6, 3, 4); }
             @Override public Insets getBorderInsets(Component c, Insets ins)  { ins.set(3, 6, 3, 4); return ins; }
         });
-        header.add(title, BorderLayout.WEST);
         if (btns != null) header.add(btns, BorderLayout.EAST);
         return header;
     }

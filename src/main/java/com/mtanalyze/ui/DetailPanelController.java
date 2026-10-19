@@ -34,7 +34,6 @@ class DetailPanelController {
     private static final int    MIN_WIDTH           = 380;
     private static final String LABEL_NOTIFICATIONS = "Notifications";
     private static final String LABEL_SOURCE        = "Source";
-    private static final String LABEL_COMPONENTS    = "Components";
 
     private final TagView                    tagPanel;
     private final BiConsumer<Boolean,Boolean> onMenuSync;
@@ -44,7 +43,6 @@ class DetailPanelController {
 
     private CardLayout         cardLayout;
     private JPanel             cardPanel;
-    private JLabel             titleLabel;
     private DiffPanel          diffPanel;
     private SourcePanel        sourcePanel;
     private NotificationPanel  notificationPanel;
@@ -80,13 +78,10 @@ class DetailPanelController {
             if (notifBtn != null) notifBtn.setBadge(true);
         });
 
-        titleLabel = new JLabel("Tags");
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD));
-
-        cardPanel.add(FrameLayout.wrapDetailCard(tagPanel,          titleLabel,           this::collapse), INSPECTOR);
-        cardPanel.add(FrameLayout.wrapDetailCard(diffPanel,         "Diff",               this::collapse), COMPARE);
-        cardPanel.add(FrameLayout.wrapDetailCard(sourcePanel,       LABEL_SOURCE,         this::collapse), EDITOR);
-        cardPanel.add(FrameLayout.wrapDetailCard(notificationPanel, LABEL_NOTIFICATIONS,  this::collapse,
+        cardPanel.add(tagPanel,    INSPECTOR);
+        cardPanel.add(diffPanel,   COMPARE);
+        cardPanel.add(sourcePanel, EDITOR);
+        cardPanel.add(FrameLayout.withHeaderButtons(notificationPanel,
                 notificationPanel.getClearAllButton()), NOTIFICATIONS);
         return cardPanel;
     }
@@ -135,7 +130,6 @@ class DetailPanelController {
             tagPanel.rebuildModel(false);
         }
         activeCard = card;
-        if (INSPECTOR.equals(card) && titleLabel != null) titleLabel.setText("Tags");
         updateTwButtons(card);
         if (cardLayout != null && cardPanel != null) cardLayout.show(cardPanel, card);
         syncTwButtons();
@@ -146,16 +140,11 @@ class DetailPanelController {
 
     void showComponentsMode() {
         activeCard = INSPECTOR;
-        if (titleLabel != null) titleLabel.setText(LABEL_COMPONENTS);
         if (tagBtn     != null) tagBtn    .setSelected(false);
         if (compareBtn != null) compareBtn.setSelected(false);
         if (editorBtn  != null) editorBtn .setSelected(false);
         if (notifBtn   != null) notifBtn  .setSelected(false);
         if (cardLayout != null && cardPanel != null) cardLayout.show(cardPanel, INSPECTOR);
-    }
-
-    void resetTitleToTags() {
-        if (titleLabel != null) titleLabel.setText("Tags");
     }
 
     void toggle() {

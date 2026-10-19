@@ -17,10 +17,11 @@ package com.mtanalyze.ui.view;
 
 import com.prowidesoftware.swift.model.SwiftTagListBlock;
 import com.prowidesoftware.swift.model.Tag;
-import com.mtanalyze.model.Entry;
-import com.mtanalyze.model.EntrySelectionListener;
+import com.mtanalyze.model.LineItem;
+import com.mtanalyze.model.LineItemListener;
 import com.mtanalyze.model.SwiftMessage;
 import com.mtanalyze.parser.Lookups;
+import com.mtanalyze.parser.SequenceNames;
 import com.mtanalyze.parser.MtParser;
 import com.mtanalyze.ui.FilterSupport;
 import com.mtanalyze.ui.ToolbarIcons;
@@ -38,11 +39,11 @@ import java.util.List;
  * Each entry occupies its own value column; deviating cells are highlighted in red.
  * A toolbar toggle restricts the view to rows with at least one deviation.
  */
-public final class DiffPanel extends JPanel implements EntrySelectionListener {
+public final class DiffPanel extends JPanel implements LineItemListener {
 
     private static final String PLACEHOLDER_TEXT = "Select 2 or more rows to compare";
 
-    /** Key of the synthetic "MT type" column in {@link Entry#data()}. */
+    /** Key of the synthetic "MT type" column in {@link LineItem#data()}. */
     private static final String MT_COL_KEY = "\t_MT_\t\t1";
 
     public DiffPanel() {
@@ -51,24 +52,24 @@ public final class DiffPanel extends JPanel implements EntrySelectionListener {
     }
 
     // -----------------------------------------------------------------------
-    // EntrySelectionListener
+    // LineItemListener
     // -----------------------------------------------------------------------
 
     @Override
-    public void onSingleEntry(Entry entry, SwiftMessage message) {
+    public void onSingleLineItem(LineItem entry, SwiftMessage message) {
         showPlaceholder();
     }
 
     @Override
-    public void onMultipleEntries(List<Entry> entries) {
+    public void onMultipleLineItems(List<LineItem> entries) {
         if (entries.size() < 2) { showPlaceholder(); return; }
         List<String> labels   = new ArrayList<>();
         List<List<String[]>> rows = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
-            Entry e    = entries.get(i);
+            LineItem e    = entries.get(i);
             String seq = e.getValue(MtParser.SEQ_KEY);
-            labels.add("Entry " + (i + 1));
-            List<String[]> entryRows = collectEntryRows(e.fullDisplaySequence(), baseSeq(seq));
+            labels.add("LineItem " + (i + 1));
+            List<String[]> entryRows = collectEntryRows(e.fullDisplaySequence(), baseSeq(seq), e.names());
             entryRows.add(0, new String[]{"\t_MT_\t\t", "", "MT", "", e.getValue(MT_COL_KEY)});
             rows.add(entryRows);
         }
@@ -217,6 +218,18 @@ public final class DiffPanel extends JPanel implements EntrySelectionListener {
 
     private static void addTablePopup(JTable table, TableRowSorter<DefaultTableModel> sorter,
                                        int numEntries) {
+        JPopupMenu popup = buildTablePopup(table, sorter, numEntries);
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed (java.awt.event.MouseEvent e) { maybeShow(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybeShow(e); }
+            private void maybeShow(java.awt.event.MouseEvent e) {
+                if (e.isPopupTrigger()) popup.show(e.getComponent(), e.getX(), e.getY());
+            }
+        });
+    }
+
+    private static JPopupMenu buildTablePopup(JTable table, TableRowSorter<DefaultTableModel> sorter,
+                                               int numEntries) {
         JCheckBoxMenuItem diffOnlyItem = new JCheckBoxMenuItem("Differences only", ToolbarIcons.menuDiff(), false);
         diffOnlyItem.addActionListener(e ->
             sorter.setRowFilter(diffOnlyItem.isSelected() ? buildDiffFilter(numEntries) : null));
@@ -225,13 +238,7 @@ public final class DiffPanel extends JPanel implements EntrySelectionListener {
         JPopupMenu popup = new JPopupMenu();
         popup.add(diffOnlyItem);
         popup.add(copyItem);
-        table.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mousePressed (java.awt.event.MouseEvent e) { maybeShow(e); }
-            @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybeShow(e); }
-            private void maybeShow(java.awt.event.MouseEvent e) {
-                if (e.isPopupTrigger()) popup.show(e.getComponent(), e.getX(), e.getY());
-            }
-        });
+        return popup;
     }
 
     // -----------------------------------------------------------------------
@@ -248,25 +255,28 @@ public final class DiffPanel extends JPanel implements EntrySelectionListener {
         if (table.getRowCount() == 0) return;
         String plain = FilterSupport.buildTableTsv(table);
         String html  = buildHtmlTable(table, numEntries);
-        DataFlavor htmlFlavor;
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(buildTransferable(plain, html), null);
+    }
+
+    /** A clipboard content offering both a plain-text (TSV) and an HTML flavor. */
+    private static Transferable buildTransferable(String plain, String html) {
+        final DataFlavor htmlFlavor;
         try {
             htmlFlavor = new DataFlavor("text/html;class=java.lang.String");
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException(e);
         }
-        final DataFlavor hf = htmlFlavor;
-        Transferable transferable = new Transferable() {
+        return new Transferable() {
             @Override public DataFlavor[] getTransferDataFlavors() {
-                return new DataFlavor[]{ hf, DataFlavor.stringFlavor };
+                return new DataFlavor[]{ htmlFlavor, DataFlavor.stringFlavor };
             }
             @Override public boolean isDataFlavorSupported(DataFlavor flavor) {
-                return flavor.equals(hf) || flavor.equals(DataFlavor.stringFlavor);
+                return flavor.equals(htmlFlavor) || flavor.equals(DataFlavor.stringFlavor);
             }
             @Override public Object getTransferData(DataFlavor flavor) {
-                return flavor.equals(hf) ? html : plain;
+                return flavor.equals(htmlFlavor) ? html : plain;
             }
         };
-        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(transferable, null);
     }
 
     private static String buildHtmlTable(JTable table, int numEntries) {
@@ -340,16 +350,16 @@ public final class DiffPanel extends JPanel implements EntrySelectionListener {
      * non-boundary tag: {@code [key, seqLabel, tagName, qualifier, value]}.
      * The key uniquely identifies the tag occurrence within the entry.
      */
-    public static List<String[]> collectEntryRows(SwiftTagListBlock seq, String baseSeq) {
+    public static List<String[]> collectEntryRows(SwiftTagListBlock seq, String baseSeq, SequenceNames names) {
         List<String[]>             rows   = new ArrayList<>();
         Deque<String>              seqStk = new ArrayDeque<>();
-        Deque<String>              qlStk  = new ArrayDeque<>();
+        Deque<String>              desStk = new ArrayDeque<>();
         Deque<Map<String, Integer>> occStk = new ArrayDeque<>();
         occStk.push(new LinkedHashMap<>());
         Map<String, Integer> occCount = new LinkedHashMap<>();
 
         for (Tag t : seq.getTags()) {
-            if (isBoundaryTag(t, qlStk, seqStk, occStk)) continue;
+            if (isBoundaryTag(t, names, desStk, seqStk, occStk)) continue;
             String seqLabel  = seqStk.isEmpty() ? baseSeq : seqStk.peek();
             String tagName   = t.getName();
             String qualifier = LOOKUPS.extractQualifier(t);
@@ -361,29 +371,30 @@ public final class DiffPanel extends JPanel implements EntrySelectionListener {
         return rows;
     }
 
-    private static boolean isBoundaryTag(Tag t, Deque<String> qlStk,
+    private static boolean isBoundaryTag(Tag t, SequenceNames names, Deque<String> desStk,
             Deque<String> seqStk, Deque<Map<String, Integer>> occStk) {
-        if ("16R".equals(t.getName())) { push16R(t, qlStk, seqStk, occStk); return true; }
-        if ("16S".equals(t.getName())) { pop16S(qlStk, seqStk, occStk);     return true; }
+        if ("16R".equals(t.getName())) { push16R(t, names, desStk, seqStk, occStk); return true; }
+        if ("16S".equals(t.getName())) { pop16S(desStk, seqStk, occStk);            return true; }
         return false;
     }
 
-    private static void push16R(Tag t, Deque<String> qlStk,
+    /** Opens a sequence: its label is the designator, with {@code .n} for the n-th occurrence within its parent. */
+    private static void push16R(Tag t, SequenceNames names, Deque<String> desStk,
             Deque<String> seqStk, Deque<Map<String, Integer>> occStk) {
         String seg   = t.getValue() != null ? t.getValue().trim() : "";
-        String child = LOOKUPS.seqLabel(seg);
+        String child = names.designator(desStk.isEmpty() ? "" : desStk.peek(), seg);
         Map<String, Integer> top = occStk.peek();
         int n = top != null ? top.merge(child, 1, Integer::sum) : 1;
-        qlStk.push(seg);
+        desStk.push(child);
         seqStk.push(n > 1 ? child + "." + n : child);
         occStk.push(new LinkedHashMap<>());
     }
 
-    private static void pop16S(Deque<String> qlStk,
+    private static void pop16S(Deque<String> desStk,
             Deque<String> seqStk, Deque<Map<String, Integer>> occStk) {
-        if (!qlStk.isEmpty())     qlStk.pop();
-        if (!seqStk.isEmpty())    seqStk.pop();
-        if (occStk.size() > 1)   occStk.pop();
+        if (!desStk.isEmpty())  desStk.pop();
+        if (!seqStk.isEmpty())  seqStk.pop();
+        if (occStk.size() > 1)  occStk.pop();
     }
 
     // -----------------------------------------------------------------------

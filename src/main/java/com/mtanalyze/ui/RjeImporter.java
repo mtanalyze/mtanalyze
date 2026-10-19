@@ -1,0 +1,117 @@
+/*
+ * Copyright 2026 Centerscout GmbH
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.mtanalyze.ui;
+
+import com.mtanalyze.model.SwiftMessage;
+import com.prowidesoftware.swift.io.RJEReader;
+import com.prowidesoftware.swift.model.mt.AbstractMT;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Iterator;
+import java.util.Locale;
+
+/**
+ * Reads RJE content ({@code $}-separated messages) from a file or from pasted text
+ * into an {@link ImportBatch}. Stops once {@code maxEntries} line items are loaded.
+ */
+final class RjeImporter {
+
+    private static final String DEFAULT_BIC = "BANKBEBBAXXX";
+
+    private RjeImporter() {}
+
+    static ImportBatch fromFile(File file, int maxEntries) throws IOException {
+        try (Reader in = new InputStreamReader(Files.newInputStream(file.toPath()), StandardCharsets.UTF_8)) {
+            return read(in, file, maxEntries);
+        }
+    }
+
+    static ImportBatch fromText(String text, int maxEntries) {
+        return read(new StringReader(text), null, maxEntries);
+    }
+
+    /**
+     * Wraps a bare Block 4 (optionally still enclosed in {@code {4:} ... {@code -}}) into a complete
+     * message with a synthetic header built from the given BICs.
+     */
+    static String wrapBlock4(String text, String mtType, String sender, String receiver) {
+        StringBuilder body = new StringBuilder();
+        for (String line : text.split("\r?\n")) body.append(line.trim()).append('\n');
+        String b4 = body.toString().trim();
+        if (b4.startsWith("{4:")) b4 = b4.substring(3).trim();
+        if (b4.endsWith("-}")) b4 = b4.substring(0, b4.length() - 2).trim();
+        return "{1:F01" + padBic(sender) + "0000000000}"
+             + "{2:I" + mtType + padBic(receiver) + "N}"
+             + "{4:" + '\n' + b4 + '\n' + "-}";
+    }
+
+    private static ImportBatch read(Reader in, File file, int maxEntries) {
+        ImportBatch batch = new ImportBatch();
+        try (ProwideLogCapture cap = ProwideLogCapture.start()) {
+            Iterator<String> messages = new RJEReader(in);
+            while (messages.hasNext() && !batch.limitReached) {
+                String message = messages.next();
+                if (message.isBlank()) continue;
+                if (batch.entryCount >= maxEntries) batch.limitReached = true;
+                else parseRecordInto(message.trim(), batch, file);
+            }
+            batch.prowideLog.addAll(cap.stop());
+        }
+        return batch;
+    }
+
+    private static void parseRecordInto(String message, ImportBatch batch, File file) {
+        try {
+            AbstractMT mt = AbstractMT.parse(message);
+            if (mt == null) { batch.errors++; return; }
+            SwiftMessage msg = new SwiftMessage(mt, file);
+            int rows = LineItemPanelModel.parseAndDecorate(msg, batch.knownKeys, batch.columnDefs).size();
+            if (rows == 0) {
+                batch.errors++;
+                batch.prowideLog.add("[WARNING] " + msg.mtType() + " skipped: unsupported message type or empty block 4");
+                return;
+            }
+            batch.messages.add(msg);
+            batch.entryCount += rows;
+            batch.totalParsed++;
+        } catch (Exception ex) {
+            batch.errors++;
+            String text = ex.getMessage();
+            if (text != null && !text.isBlank())
+                batch.prowideLog.add("[SEVERE ] " + text);
+        }
+    }
+
+    /**
+     * Pads a BIC to the 12 characters of a logical terminal address: empty gives a default,
+     * BIC8 gets {@code AXXX}, BIC11 gets {@code A} after the 8th character.
+     */
+    private static String padBic(String bic) {
+        if (bic == null || bic.trim().isEmpty()) return DEFAULT_BIC;
+        StringBuilder b = new StringBuilder(bic.trim().toUpperCase(Locale.ROOT));
+        if (b.length() == 8)  return b + "AXXX";
+        if (b.length() == 11) return b.substring(0, 8) + "A" + b.substring(8);
+        if (b.length() >= 12) return b.substring(0, 12);
+        while (b.length() < 12) b.append("X");
+        return b.toString();
+    }
+}

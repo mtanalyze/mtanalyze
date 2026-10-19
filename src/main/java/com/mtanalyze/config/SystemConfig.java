@@ -15,8 +15,6 @@
  */
 package com.mtanalyze.config;
 
-import com.mtanalyze.parser.MtFileIO;
-
 import java.util.prefs.Preferences;
 
 public final class SystemConfig {
@@ -24,8 +22,6 @@ public final class SystemConfig {
     private static final String KEY_MT_EXPORT_SENDER   = "mt_export_sender";
     private static final String KEY_MT_EXPORT_RECEIVER = "mt_export_receiver";
     private static final String KEY_MAX_ENTRIES        = "max_entries";
-    private static final String KEY_LOG_SWIFT_START    = "log_swift_start";
-    private static final String KEY_LOG_NEWLINE_TOKEN  = "log_newline_token";
 
     public static final int DEFAULT_MAX_ENTRIES = 1000;
 
@@ -35,34 +31,23 @@ public final class SystemConfig {
         this.prefs = Preferences.userNodeForPackage(SystemConfig.class);
     }
 
-    public String getLogSwiftStart() {
-        return prefs.get(KEY_LOG_SWIFT_START, MtFileIO.DEFAULT_LOG_SWIFT_START);
-    }
-
-    public String getLogNewlineToken() {
-        return prefs.get(KEY_LOG_NEWLINE_TOKEN, MtFileIO.DEFAULT_LOG_NEWLINE_TOKEN);
-    }
-
     public int getMaxEntries() {
         int v = prefs.getInt(KEY_MAX_ENTRIES, DEFAULT_MAX_ENTRIES);
         return v > 0 ? v : DEFAULT_MAX_ENTRIES;
     }
 
-    public String getMtExportSender() {
+    public String getDefaultSenderBic() {
         return prefs.get(KEY_MT_EXPORT_SENDER, "");
     }
 
-    public String getMtExportReceiver() {
+    public String getDefaultReceiverBic() {
         return prefs.get(KEY_MT_EXPORT_RECEIVER, "");
     }
 
     /** Persists all Settings-dialog-editable values. */
-    public void saveSettings(String sender, String receiver, int maxEntries,
-                              String logSwiftStart, String logNewlineToken) {
+    public void saveSettings(String sender, String receiver, int maxEntries) {
         prefs.put(KEY_MT_EXPORT_SENDER,   sender   == null ? "" : sender);
         prefs.put(KEY_MT_EXPORT_RECEIVER, receiver == null ? "" : receiver);
         prefs.putInt(KEY_MAX_ENTRIES, maxEntries);
-        prefs.put(KEY_LOG_SWIFT_START,   logSwiftStart);
-        prefs.put(KEY_LOG_NEWLINE_TOKEN, logNewlineToken);
     }
 }

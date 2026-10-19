@@ -67,18 +67,11 @@ public class FinFilterRow extends AbstractFilterRow {
      */
     private final List<JTextField> fields = new ArrayList<>();
     private transient List<ColumnDef> visibleCols = new ArrayList<>();
-    private boolean orMode = false;
 
     public FinFilterRow(Runnable onFilterChanged) {
         this.onFilterChanged  = onFilterChanged;
         setLayout(null);
         setPreferredSize(new Dimension(0, ROW_H));
-    }
-
-    public boolean isOrMode() { return orMode; }
-
-    public void setOrMode(boolean or) {
-        this.orMode = or;
     }
 
     // -----------------------------------------------------------------------
@@ -164,18 +157,6 @@ public class FinFilterRow extends AbstractFilterRow {
             int modelIdx = entry.getKey();
             if (modelIdx < fields.size())
                 fields.get(modelIdx).setText(entry.getValue());
-        }
-        onFilterChanged.run();
-    }
-
-    /** Clears all fields, then sets each field whose column qualifier is in {@code qualifiers}
-     *  to {@code "=" + value}, and triggers the filter. */
-    public void setFilterByQualifiers(List<String> qualifiers, String value) {
-        fields.forEach(f -> f.setText(""));
-        String expr = value.isEmpty() ? "" : "=" + value;
-        for (int i = 0; i < fields.size() && i < visibleCols.size(); i++) {
-            if (qualifiers.contains(visibleCols.get(i).qualifier))
-                fields.get(i).setText(expr);
         }
         onFilterChanged.run();
     }

@@ -18,11 +18,8 @@ package com.mtanalyze.parser;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,11 +53,6 @@ public final class HintDictionary {
     private final Map<String, String[]>       psetByBic       = new HashMap<>();
     /** PSET directory fallback: 8-char BIC prefix → [name, market, countryCode]. */
     private final Map<String, String[]>       psetByBic8      = new HashMap<>();
-
-    /** User-defined entries (loaded from Preferences at runtime). */
-    private final List<String[]>              userEntries           = new ArrayList<>();
-    private final Map<String, String>         userQualifierValues  = new HashMap<>();
-    private final Map<String, List<String[]>> userQualifierEntries = new HashMap<>();
 
     private static final int QUAL_VAL_CACHE_SIZE = 512;
     /** LRU result cache for qualifierValueDescription — same qualifier/value pairs repeat on every render. */
@@ -136,7 +128,6 @@ public final class HintDictionary {
 
     /**
      * Description for a value in a qualifier context.
-     * User entries take precedence over built-in entries.
      * First tries an exact equals match, then a contains match so that
      * composite cell values (e.g. {@code "FAMT/1000000,"}) are still resolved.
      */
@@ -146,118 +137,10 @@ public final class HintDictionary {
         String vUpper   = value.toUpperCase();
         String cacheKey = qKey + '\t' + vUpper;
         if (qualValCache.containsKey(cacheKey)) return qualValCache.get(cacheKey).orElse(null);
-        String result = userQualifierValues.get(cacheKey);
-        if (result == null) result = findByContains(userQualifierEntries, qKey, vUpper);
-        if (result == null) result = qualifierValues.get(cacheKey);
+        String result = qualifierValues.get(cacheKey);
         if (result == null) result = findByContains(qualifierEntries, qKey, vUpper);
         qualValCache.put(cacheKey, Optional.ofNullable(result));
         return result;
-    }
-
-    private static final String USER_DICT_FILENAME = "user_qualifier_values.csv";
-    private static final char   UTF8_BOM           = '\uFEFF';
-
-    /** File where user-defined entries are persisted. */
-    public File getUserDictFile() {
-        return new File(System.getProperty("user.home"), ".mtanalyze/" + USER_DICT_FILENAME);
-    }
-
-    /** Loads user-defined entries from {@link #getUserDictFile()}. */
-    public void loadUserEntriesFromFile() {
-        File file = getUserDictFile();
-        List<String[]> entries = new ArrayList<>();
-        if (file.isFile()) {
-            loadCsvFromFile(file, 2, c -> {
-                String q = c[0].trim();
-                String v = c[1].trim();
-                if (!q.isEmpty() && !v.isEmpty())
-                    entries.add(new String[]{q, v, c.length > 2 ? c[2].trim() : ""});
-            });
-        }
-        setUserEntries(entries);
-    }
-
-    /**
-     * Writes user-defined entries to {@link #getUserDictFile()}.
-     * @return true on success, false if the file could not be written
-     */
-    public boolean saveUserEntriesToFile(List<String[]> entries) {
-        File file = getUserDictFile();
-        File parent = file.getParentFile();
-        if (!parent.exists() && !parent.mkdirs()) return false;
-        try (OutputStreamWriter osw = new OutputStreamWriter(
-                new FileOutputStream(file), StandardCharsets.UTF_8)) {
-            osw.write(UTF8_BOM);
-            osw.write("Qualifier;Value;Description\n");
-            for (String[] e : entries) {
-                String q = csvQuote(e[0]);
-                String v = csvQuote(e[1]);
-                String d = csvQuote(e.length > 2 ? e[2] : "");
-                osw.write(q + ";" + v + ";" + d + "\n");
-            }
-            return true;
-        } catch (IOException ex) {
-            return false;
-        }
-    }
-
-    private static String csvQuote(String s) {
-        if (s.contains(";") || s.contains("\"") || s.contains("\n"))
-            return "\"" + s.replace("\"", "\"\"") + "\"";
-        return s;
-    }
-
-    /** Loads user-defined entries from a raw semicolon-delimited CSV string (no header). */
-    public void loadUserEntriesFromCsv(String raw) {
-        List<String[]> entries = new ArrayList<>();
-        if (raw != null && !raw.isEmpty()) {
-            for (String line : raw.split("\n")) {
-                parseUserEntry(line).ifPresent(entries::add);
-            }
-        }
-        setUserEntries(entries);
-    }
-
-    private static Optional<String[]> parseUserEntry(String line) {
-        String trimmedLine = line.trim();
-        if (shouldSkipUserEntryLine(trimmedLine)) return Optional.empty();
-
-        String[] cols = trimmedLine.split(";", 3);
-        if (!hasRequiredUserEntryColumns(cols)) return Optional.empty();
-
-        return Optional.of(new String[]{cols[0].trim(), cols[1].trim(), cols.length > 2 ? cols[2].trim() : ""});
-    }
-
-    private static boolean shouldSkipUserEntryLine(String line) {
-        return line.isEmpty() || line.startsWith("#");
-    }
-
-    private static boolean hasRequiredUserEntryColumns(String[] cols) {
-        return cols.length >= 2 && !cols[0].trim().isEmpty() && !cols[1].trim().isEmpty();
-    }
-
-    /** Replaces the current user-defined entries with the given list. */
-    public void setUserEntries(List<String[]> entries) {
-        userEntries.clear();
-        userQualifierValues.clear();
-        userQualifierEntries.clear();
-        qualValCache.clear();
-        for (String[] e : entries) {
-            userEntries.add(e.clone());
-            String qKey = e[0].toUpperCase();
-            String vKey = e[1].toUpperCase();
-            String desc = e.length > 2 ? e[2] : "";
-            userQualifierValues.put(qKey + '\t' + vKey, desc);
-            userQualifierEntries.computeIfAbsent(qKey, k -> new ArrayList<>())
-                                .add(new String[]{vKey, desc});
-        }
-    }
-
-    /** Returns a copy of the current user-defined entries. */
-    public List<String[]> getUserEntries() {
-        List<String[]> copy = new ArrayList<>(userEntries.size());
-        for (String[] e : userEntries) copy.add(e.clone());
-        return copy;
     }
 
     private static String findByContains(Map<String, List<String[]>> map,

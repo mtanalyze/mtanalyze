@@ -44,7 +44,7 @@ public class RoundedPanel extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(getBackground());
             g2.fillRoundRect(0, 0, w, h, ARC, ARC);
-            g2.clip(new RoundRectangle2D.Float(0, 0, w, h, ARC, ARC));
+            g2.clip(new RoundRectangle2D.Float(0, 0,  w,  h, ARC,  ARC));
             super.paint(g2);
         } finally {
             g2.dispose();

@@ -35,15 +35,6 @@ public final class FrameMenuBar {
 
     public record Items(
         JMenuBar              menuBar,
-        JMenuItem             saveAsMtItem,
-        JMenuItem             saveExcelItem,
-        JMenuItem             exportComponentsItem,
-        JMenuItem             validateFileItem,
-        JMenuItem             attachBlock5Item,
-        JMenu                 importMenu,
-        JMenu                 exportMenu,
-        JSeparator            importExportLeadingSeparator,
-        JSeparator            importExportMiddleSeparator,
         JButton               searchButton,
         JRadioButtonMenuItem  menuNotifications,
         JRadioButtonMenuItem  menuTags,
@@ -59,17 +50,8 @@ public final class FrameMenuBar {
     public record Callbacks(
         // File menu
         Runnable          onNewTab,
-        Runnable          onSaveAsMt,
-        Runnable          onSaveExcel,
         Runnable          onOpenFile,
-        Runnable          onAppendFile,
-        Runnable          onImportDirectory,
-        Runnable          onValidateFile,
-        Runnable          onAttachBlock5,
-        Runnable          onExportCsv,
-        Runnable          onExportCsvComponents,
-        Runnable          onExportMt,
-        Runnable          onExportMtVisible,
+        Runnable          onCloseTab,
         Runnable          onShowSettings,
         Runnable          onShowSearchPopup,
         Runnable          onHelp,
@@ -93,47 +75,14 @@ public final class FrameMenuBar {
         // ── File menu ─────────────────────────────────────────────────────
         JMenu fileMenu = new JMenu("File");
 
-        JMenuItem newTabItem = item("New Tab", ToolbarIcons.menuNewTab(), "ctrl N", cb.onNewTab());
+        JMenuItem newTabItem = item("New", ToolbarIcons.menuNewTab(), "ctrl N", cb.onNewTab());
 
         JMenuItem openMtItem = item("Open...", ToolbarIcons.menuImportFile(), "ctrl O", cb.onOpenFile());
-
-        JMenuItem saveAsMtItem = item("Save...", ToolbarIcons.menuExport(), "ctrl S", cb.onSaveAsMt());
-        saveAsMtItem.setEnabled(false);
-
-        JMenuItem saveExcelItem = item("Save Excel...", ToolbarIcons.menuExport(), "ctrl E", cb.onSaveExcel());
-        saveExcelItem.setEnabled(false);
-
-        JMenuItem exportComponentsItem = item("Export CSV (Components)...", ToolbarIcons.menuExport(), null, cb.onExportCsvComponents());
-
-        JMenu importMenu = new JMenu("Import");
-        importMenu.setIcon(ToolbarIcons.menuImportFile());
-        importMenu.add(item("Import MT File...",           ToolbarIcons.menuImportFile(), null, cb.onOpenFile()));
-        importMenu.add(item("Append MT File...",           ToolbarIcons.menuAppendFile(), null, cb.onAppendFile()));
-        importMenu.add(item("Import Directory...",         ToolbarIcons.menuImportDir(),  null, cb.onImportDirectory()));
-
-        JMenu exportMenu = new JMenu("Export");
-        exportMenu.setIcon(ToolbarIcons.menuExport());
-        exportMenu.add(item("Export CSV...",               ToolbarIcons.menuExport(), null, cb.onExportCsv()));
-        exportMenu.add(exportComponentsItem);
-        exportMenu.add(item("Export MT Messages (All)...",       ToolbarIcons.menuExport(), null, cb.onExportMt()));
-        exportMenu.add(item("Export MT Messages (Visible)...",   ToolbarIcons.menuExport(), null, cb.onExportMtVisible()));
 
         fileMenu.add(newTabItem);
         fileMenu.addSeparator();
         fileMenu.add(openMtItem);
-        fileMenu.add(saveAsMtItem);
-        fileMenu.add(saveExcelItem);
-        JPopupMenu.Separator importExportLeadingSeparator = new JPopupMenu.Separator();
-        JPopupMenu.Separator importExportMiddleSeparator  = new JPopupMenu.Separator();
-        fileMenu.add(importExportLeadingSeparator);
-        fileMenu.add(importMenu);
-        fileMenu.add(importExportMiddleSeparator);
-        fileMenu.add(exportMenu);
-        fileMenu.addSeparator();
-        JMenuItem validateFileItem = item("Validate SWIFT File...", ToolbarIcons.menuSearch(), null, cb.onValidateFile());
-        fileMenu.add(validateFileItem);
-        JMenuItem attachBlock5Item = item("Attach Block 5...", ToolbarIcons.menuAppendFile(), null, cb.onAttachBlock5());
-        fileMenu.add(attachBlock5Item);
+        fileMenu.add(item("Close", ToolbarIcons.menuClose(), "ctrl W", cb.onCloseTab()));
         fileMenu.addSeparator();
         fileMenu.add(item("Settings...", ToolbarIcons.menuSettings(), null, cb.onShowSettings()));
         fileMenu.addSeparator();
@@ -168,17 +117,17 @@ public final class FrameMenuBar {
         ButtonGroup detailViewGroup = new ButtonGroup();
         detailViewGroup.add(menuNotifications);
         detailViewGroup.add(menuTags);
+        detailViewGroup.add(menuComponents);
         detailViewGroup.add(menuCompare);
         detailViewGroup.add(menuSource);
-        detailViewGroup.add(menuComponents);
         menuTags.setSelected(true);
 
         JMenu viewMenu = new JMenu("View");
         viewMenu.add(menuNotifications);
         viewMenu.add(menuTags);
+        viewMenu.add(menuComponents);
         viewMenu.add(menuCompare);
         viewMenu.add(menuSource);
-        viewMenu.add(menuComponents);
 
         // ── Help menu ─────────────────────────────────────────────────────
         JMenuItem helpItem = new JMenuItem("Help...", ToolbarIcons.menuHelp());
@@ -206,8 +155,7 @@ public final class FrameMenuBar {
         menuBar.add(searchBtn);
         menuBar.add(settingsBtn);
 
-        return new Items(menuBar, saveAsMtItem, saveExcelItem, exportComponentsItem, validateFileItem, attachBlock5Item,
-            importMenu, exportMenu, importExportLeadingSeparator, importExportMiddleSeparator,
+        return new Items(menuBar,
             searchBtn,
             menuNotifications, menuTags, menuCompare, menuSource, menuComponents);
     }

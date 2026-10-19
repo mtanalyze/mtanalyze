@@ -17,7 +17,10 @@ package com.mtanalyze.profile;
 
 import com.prowidesoftware.swift.model.SwiftTagListBlock;
 import com.prowidesoftware.swift.model.Tag;
+import com.mtanalyze.model.LineItem;
 import com.mtanalyze.parser.Lookups;
+import com.mtanalyze.parser.MtParser;
+import com.mtanalyze.parser.SequenceNames;
 
 import javax.swing.table.DefaultTableModel;
 import java.util.*;
@@ -32,139 +35,13 @@ public final class DataHelper {
     // Detail table (right panel)
     // -----------------------------------------------------------------------
 
-    public List<String[]> collectAllComponentRows(List<SwiftTagListBlock> seqs,
-                                                   List<Map<String, String>> rowData,
-                                                   String seqKey) {
-        List<String[]> result = new ArrayList<>();
-        for (int i = 0; i < seqs.size(); i++) {
-            String label = (i < rowData.size()) ? rowData.get(i).getOrDefault(seqKey, "") : "";
-            collectEntryComponentRows(result, seqs.get(i), stripTrailingNumericCounter(label),
-                                      String.valueOf(i));
-        }
-        return result;
-    }
-
-    private void collectEntryComponentRows(List<String[]> out, SwiftTagListBlock seq,
-                                                   String baseSeq, String entry) {
-        TagStacks s = new TagStacks();
-        for (Tag t : seq.getTags())
-            collectTag(out, t, baseSeq, entry, s.qual, s.seqLabel, s.occ);
-    }
-
-    private void collectTag(List<String[]> out, Tag t, String baseSeq, String entry,
-                                    Deque<String> qualStack, Deque<String> seqLabelStack,
-                                    Deque<Map<String, Integer>> occStack) {
-        if (handleBoundaryTag(t, qualStack, seqLabelStack, occStack)) return;
-        String seqLabel  = seqLabelStack.isEmpty() ? baseSeq : seqLabelStack.peek();
-        String qualifier = lookups.extractQualifier(t);
-        com.prowidesoftware.swift.model.field.Field field = t.asField();
-        if (field != null)
-            collectFieldComponents(out, field, entry, seqLabel, t.getName(), qualifier);
-        else
-            out.add(new String[]{entry, seqLabel, t.getName(), qualifier, "", lookups.valueWithoutQualifier(t)});
-    }
-
-    private static void collectFieldComponents(List<String[]> out,
-                                               com.prowidesoftware.swift.model.field.Field field,
-                                               String entry, String seqLabel,
-                                               String tagName, String qualifier) {
-        boolean firstShown = true;
-        for (int c = 1; c <= field.componentsSize(); c++) {
-            if (!shouldAddComponentRow(field, c)) continue;
-            String lbl = nvl(field.getComponentLabel(c));
-            out.add(new String[]{
-                entry, seqLabel, tagName,
-                firstShown ? qualifier : "",
-                lbl.isEmpty() ? (COMP_PREFIX + c) : lbl,
-                nvl(field.getValueDisplay(c, null))
-            });
-            firstShown = false;
-        }
-    }
-
-    // -----------------------------------------------------------------------
-    // Typed component cells (numbers stay as Number — used by Excel export)
-    // -----------------------------------------------------------------------
-
-    public record CompCell(String entry, String seqLabel, String tagName, String qualifier,
-                           String label, Object value) {}
-
-    public List<CompCell> collectAllComponentCells(List<SwiftTagListBlock> seqs,
-                                                    List<Map<String, String>> rowData,
-                                                    String seqKey) {
-        // Prowide logs a WARNING via SwiftFormatUtils whenever getComponentAsNumber()
-        // is called on a non-numeric component (e.g. an indicator like "RECE").
-        // The exception is handled internally; only the log is noisy. Quiet it for
-        // the duration of the typed walk so the export stays silent.
-        java.util.logging.Logger swiftFmt =
-            java.util.logging.Logger.getLogger("com.prowidesoftware.swift.utils.SwiftFormatUtils");
-        java.util.logging.Level previousLevel = swiftFmt.getLevel();
-        swiftFmt.setLevel(java.util.logging.Level.SEVERE);
-        try {
-            List<CompCell> result = new ArrayList<>();
-            for (int i = 0; i < seqs.size(); i++) {
-                String label = (i < rowData.size()) ? rowData.get(i).getOrDefault(seqKey, "") : "";
-                collectEntryComponentCells(result, seqs.get(i), stripTrailingNumericCounter(label),
-                                           String.valueOf(i));
-            }
-            return result;
-        } finally {
-            swiftFmt.setLevel(previousLevel);
-        }
-    }
-
-    private void collectEntryComponentCells(List<CompCell> out, SwiftTagListBlock seq,
-                                            String baseSeq, String entry) {
-        TagStacks s = new TagStacks();
-        for (Tag t : seq.getTags())
-            collectTagCells(out, t, baseSeq, entry, s.qual, s.seqLabel, s.occ);
-    }
-
-    private void collectTagCells(List<CompCell> out, Tag t, String baseSeq, String entry,
-                                  Deque<String> qualStack, Deque<String> seqLabelStack,
-                                  Deque<Map<String, Integer>> occStack) {
-        if (handleBoundaryTag(t, qualStack, seqLabelStack, occStack)) return;
-        String seqLabel  = seqLabelStack.isEmpty() ? baseSeq : seqLabelStack.peek();
-        String qualifier = lookups.extractQualifier(t);
-        com.prowidesoftware.swift.model.field.Field field = t.asField();
-        if (field != null)
-            collectFieldComponentCells(out, field, entry, seqLabel, t.getName(), qualifier);
-        else
-            out.add(new CompCell(entry, seqLabel, t.getName(), qualifier, "",
-                                 lookups.valueWithoutQualifier(t)));
-    }
-
-    private static void collectFieldComponentCells(List<CompCell> out,
-                                                    com.prowidesoftware.swift.model.field.Field field,
-                                                    String entry, String seqLabel,
-                                                    String tagName, String qualifier) {
-        boolean firstShown = true;
-        for (int c = 1; c <= field.componentsSize(); c++) {
-            if (!shouldAddComponentRow(field, c)) continue;
-            String lbl = nvl(field.getComponentLabel(c));
-            Number num = field.getComponentAsNumber(c);
-            Object value = num != null ? num : nvl(field.getComponent(c));
-            out.add(new CompCell(entry, seqLabel, tagName,
-                                 firstShown ? qualifier : "",
-                                 lbl.isEmpty() ? (COMP_PREFIX + c) : lbl,
-                                 value));
-            firstShown = false;
-        }
-    }
-
-    public void refreshDetailTable(DefaultTableModel model,
-                                    List<SwiftTagListBlock> seqs,
-                                    List<Map<String, String>> rowData,
-                                    boolean showComponents, String seqKey, int modelRow,
+    public void refreshDetailTable(DefaultTableModel model, LineItem item, boolean showComponents,
                                     List<String[]> headerEntries) {
         model.setRowCount(0);
         for (String[] entry : headerEntries)
             addInfoRow(model, entry[0], entry[1], showComponents, entry.length > 2 && "1".equals(entry[2]));
-        SwiftTagListBlock seq = validateAndGetSequence(seqs, modelRow);
-        if (seq == null) return;
-
-        String baseSeq = extractBaseSequence(rowData, seqKey, modelRow);
-        processDetailTags(model, seq, baseSeq, showComponents);
+        String baseSeq = stripTrailingNumericCounter(item.getValue(MtParser.SEQ_KEY));
+        processDetailTags(model, item.fullDisplaySequence(), baseSeq, showComponents, item.names());
     }
 
     private static void addInfoRow(DefaultTableModel model, String label, String value,
@@ -175,17 +52,6 @@ public final class DataHelper {
             model.addRow(new Object[]{"", label, "", "", v});
         else
             model.addRow(new Object[]{"", label, "", v});
-    }
-
-    private static SwiftTagListBlock validateAndGetSequence(List<SwiftTagListBlock> seqs, int modelRow) {
-        if (modelRow < 0 || modelRow >= seqs.size()) return null;
-        return seqs.get(modelRow);
-    }
-
-    private static String extractBaseSequence(List<Map<String, String>> rowData, String seqKey, int modelRow) {
-        String fullLabel = (modelRow < rowData.size())
-            ? rowData.get(modelRow).getOrDefault(seqKey, "") : "";
-        return stripTrailingNumericCounter(fullLabel);
     }
 
     private static String stripTrailingNumericCounter(String label) {
@@ -205,38 +71,34 @@ public final class DataHelper {
     }
 
     private void processDetailTags(DefaultTableModel model, SwiftTagListBlock seq,
-                                          String baseSeq, boolean showComponents) {
+                                          String baseSeq, boolean showComponents, SequenceNames names) {
         TagStacks s = new TagStacks();
-        for (Tag t : seq.getTags())
-            processDetailTag(model, t, baseSeq, showComponents, s.qual, s.seqLabel, s.occ);
+        for (Tag t : seq.getTags()) {
+            if ("16R".equals(t.getName())) {
+                open16R(t, s, names);
+            } else if ("16S".equals(t.getName())) {
+                close16S(s);
+            } else {
+                addDetailRows(model, t, s.seqLabel.isEmpty() ? baseSeq : s.seqLabel.peek(), showComponents);
+            }
+        }
     }
 
-    private void processDetailTag(DefaultTableModel model, Tag t, String baseSeq,
-                                         boolean showComponents, Deque<String> qualStack,
-                                         Deque<String> seqLabelStack, Deque<Map<String, Integer>> occStack) {
-        if (handleBoundaryTag(t, qualStack, seqLabelStack, occStack)) return;
-        String seqLabel = seqLabelStack.isEmpty() ? baseSeq : seqLabelStack.peek();
-        addDetailRows(model, t, seqLabel, showComponents);
-    }
-
-    private void handle16RDetailTag(Tag t, Deque<String> qualStack, Deque<String> seqLabelStack,
-                                          Deque<Map<String, Integer>> occStack) {
-        String seg    = nvl(t.getValue());
-
-        String child  = lookups.seqLabel(seg);
-        Map<String, Integer> occ = occStack.peek();
+    /** Opens a sequence: its label is the designator, with {@code .n} for the n-th occurrence within its parent. */
+    private static void open16R(Tag t, TagStacks s, SequenceNames names) {
+        String designator = names.designator(s.des.isEmpty() ? "" : s.des.peek(), nvl(t.getValue()));
+        Map<String, Integer> occ = s.occ.peek();
         if (occ == null) return;
-        int n = occ.merge(child, 1, Integer::sum);
-        qualStack.push(seg);
-        seqLabelStack.push(n > 1 ? child + "." + n : child);
-        occStack.push(new LinkedHashMap<>());
+        int n = occ.merge(designator, 1, Integer::sum);
+        s.des.push(designator);
+        s.seqLabel.push(n > 1 ? designator + "." + n : designator);
+        s.occ.push(new LinkedHashMap<>());
     }
 
-    private static void handle16SDetailTag(Deque<String> qualStack, Deque<String> seqLabelStack,
-                                          Deque<Map<String, Integer>> occStack) {
-        if (!qualStack.isEmpty())     qualStack.pop();
-        if (!seqLabelStack.isEmpty()) seqLabelStack.pop();
-        if (occStack.size() > 1)      occStack.pop();
+    private static void close16S(TagStacks s) {
+        if (!s.des.isEmpty())      s.des.pop();
+        if (!s.seqLabel.isEmpty()) s.seqLabel.pop();
+        if (s.occ.size() > 1)      s.occ.pop();
     }
 
     private void addDetailRows(DefaultTableModel model, Tag t, String seqLabel, boolean showComponents) {
@@ -281,16 +143,8 @@ public final class DataHelper {
 
     private static String nvl(String s) { return s != null ? s.trim() : ""; }
 
-    private boolean handleBoundaryTag(Tag t, Deque<String> qualStack,
-                                             Deque<String> seqLabelStack,
-                                             Deque<Map<String, Integer>> occStack) {
-        if ("16R".equals(t.getName())) { handle16RDetailTag(t, qualStack, seqLabelStack, occStack); return true; }
-        if ("16S".equals(t.getName())) { handle16SDetailTag(qualStack, seqLabelStack, occStack); return true; }
-        return false;
-    }
-
     private static final class TagStacks {
-        final Deque<String>               qual     = new ArrayDeque<>();
+        final Deque<String>               des      = new ArrayDeque<>();
         final Deque<String>               seqLabel = new ArrayDeque<>();
         final Deque<Map<String, Integer>> occ      = new ArrayDeque<>();
         TagStacks() { occ.push(new LinkedHashMap<>()); }

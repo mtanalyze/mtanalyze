@@ -5,7 +5,16 @@
 [![Maven Central](https://img.shields.io/maven-central/v/com.mtanalyze/mtanalyze)](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze)
 [![SonarQube](https://sonarcloud.io/api/project_badges/measure?project=mtanalyze_mtanalyze&metric=alert_status)](https://sonarcloud.io/summary/overall?id=mtanalyze_mtanalyze)
 
-An open-source desktop tool for analyzing SWIFT MT messages. Load instructions, statements and confirmations of any MT type into one table, see the ISO 15022 meaning of every field, and compare messages side by side.
+An open-source desktop tool for analyzing SWIFT MT statements. Load RJE files into one table of line items, see the ISO 15022 meaning of every field, and compare line items side by side.
+
+## Features
+
+- **One table for all line items** — open several files in tabs, each with its own filters, column layout and detail panel. A tab is named after its file, also after dropping a file onto it.
+- **Sequence designators from the SWIFT specification** — columns and detail rows use the sequence names of the message type (`A`, `A1`, `B1a`, `E1` ...), taken from the Prowide message classes.
+- **Field meaning at a glance** — tooltips explain tags, qualifiers, components and qualifier values with the ISO 15022 description.
+- **Filters** — dropdown value lists per column and a Quick Filter row with expressions (`=EUR+GBP`, `^DE`, `!value`, ranges).
+- **Detail panel** — Tags and Components of the selected line item, Source text, side-by-side Diff of several line items, and a Notifications log.
+- **Dark and light theme** — switch in Settings.
 
 ---
 
@@ -31,20 +40,38 @@ sha256sum MT-Analyze-<version>.jar
 Get-FileHash MT-Analyze-<version>.jar -Algorithm SHA256
 ```
 
+## Working with Files
+
+MT Analyze reads **RJE files**: complete SWIFT messages separated by `$`. Each repeating line item sequence of a statement (for example one `TRAN` of an MT 536) becomes one row of the table. Messages without such a sequence, such as settlement instructions and confirmations, are shown as a single row.
+
+| Action                 | How                                                                          |
+|------------------------|------------------------------------------------------------------------------|
+| Load into a new tab    | **File > Open...**                                                           |
+| Add to the current tab | Right-click > **Append...**, or drag RJE files onto the table (the tab is renamed after the file) |
+| Add pasted text        | **Ctrl+V** or right-click > **Paste** (RJE text or a bare Block 4; you confirm the message type and the BICs, which default to the Settings) |
+
+### Reading the table
+
+Each column header is the sequence, the tag and the qualifier of a field, for example `E1 95R:REAG` for the field `:95R::REAG/...` in sequence E1 (settlement parties) of an MT 547. The same field can occur in several occurrences of a repeating sequence, so the detail panel numbers them: `E1`, `E1.2`, `E1.3`. The value is shown without the qualifier, but with a data source scheme such as `SCOM/CH100025`.
+
+Press **F1** in the application for the full list of shortcuts, filters and context menus.
+
 ## Supported MT Types
 
 | Group                              | MT Types                   |
-|------------------------------------|-----------------------------|
+|------------------------------------|----------------------------|
 | Trade Confirmation and Allegement  | MT 509, 514, 515, 517, 518 |
 | Transaction Processing             | MT 530                     |
 | Securities Statements              | MT 535, 536, 537           |
 | Settlement Instructions            | MT 540, 541, 542, 543      |
 | Settlement Confirmations           | MT 544, 545, 546, 547      |
-| Settlement Advise                  | MT 548                     |
+| Settlement Advice                  | MT 548                     |
 | Triparty Agent                     | MT 527, 558, 569           |
 | Corporate Actions                  | MT 564, 565, 566, 567, 568 |
 | Settlement Allegement              | MT 578                     |
 | Cash Statements                    | MT 940, 950                |
+
+Statements (MT 530, 535, 536, 537, 564, 567, 569, 940, 950) show one row per line item. All other types listed above have no repeating line item and are shown as a single row per message. Other messages with a `TRAN` sequence are shown as well. All other message types are skipped and reported in the Notifications panel.
 
 ---
 
@@ -52,7 +79,6 @@ Get-FileHash MT-Analyze-<version>.jar -Algorithm SHA256
 
 - **[Prowide Core](https://github.com/prowide/prowide-core)** SRU2025-10.3.14 — SWIFT MT parsing (Apache 2.0)
 - **[FlatLaf](https://github.com/JFormDesigner/FlatLaf)** 3.7.2 — flat look and feel with dark mode (Apache 2.0)
-- **[Apache POI](https://poi.apache.org/)** 5.5.1 — Excel export (Apache 2.0)
 
 The full transitive dependency graph (SBOM), including versions pulled in indirectly, is visible on GitHub's [Dependency graph](https://github.com/mtanalyze/mtanalyze/network/dependencies). A standalone [CycloneDX](https://cyclonedx.org/) SBOM file can be generated locally with the optional `sbom` profile:
 
@@ -71,8 +97,10 @@ Written to `target/bom.json`.
 ```bash
 git clone https://github.com/mtanalyze/mtanalyze.git
 cd mtanalyze
-mvn clean package
+./mvnw clean package
 ```
+
+On Windows use `mvnw.cmd`. A locally installed Maven (`mvn clean package`) works as well.
 
 The self-contained jar is produced at `target/MT-Analyze-<version>.jar`.
 

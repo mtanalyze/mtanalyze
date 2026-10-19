@@ -20,14 +20,11 @@ import com.mtanalyze.ui.filter.FinFilterRow;
 import com.mtanalyze.ui.filter.QuickFilterParser;
 
 import javax.swing.*;
-import javax.swing.table.AbstractTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
-import java.awt.event.MouseEvent;
 import java.util.*;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public final class FilterSupport {
@@ -54,27 +51,13 @@ public final class FilterSupport {
 
     /**
      * Combines drop filters (column value checkboxes) and quick filters (expression
-     * text fields) into a single decision. In AND mode every active filter, of
-     * either kind, must match. In OR mode a row is included as soon as any single
-     * active filter, of either kind, matches — so OR spans both filter rows rather
-     * than only the quick-filter row.
+     * text fields) into a single decision: every active filter, of either kind, must match.
      */
     public static boolean passesFilters(
             RowFilter.Entry<?, ?> e,
             Map<Integer, Set<String>> dropFilters,
-            Map<Integer, String> quickFilters,
-            boolean orMode) {
-        if (!orMode) return passesDropFilter(e, dropFilters) && passesQuickFilter(e, quickFilters);
-        if (dropFilters.isEmpty() && quickFilters.isEmpty()) return true;
-        for (Map.Entry<Integer, Set<String>> f : dropFilters.entrySet()) {
-            Object v = e.getValue(f.getKey());
-            if (f.getValue().contains(v != null ? v.toString() : "")) return true;
-        }
-        for (Map.Entry<Integer, String> f : quickFilters.entrySet()) {
-            Object v = e.getValue(f.getKey());
-            if (QuickFilterParser.matches(f.getValue(), v != null ? v.toString() : "")) return true;
-        }
-        return false;
+            Map<Integer, String> quickFilters) {
+        return passesDropFilter(e, dropFilters) && passesQuickFilter(e, quickFilters);
     }
 
     public static void convertDropToQuickFilter(ColumnFilterRow columnFilterRow, FinFilterRow finFilterRow) {
@@ -89,23 +72,6 @@ public final class FilterSupport {
         }
         columnFilterRow.clearAll();
         finFilterRow.setFilterByModelIndex(expressions);
-    }
-
-    public static <M extends AbstractTableModel> void applyRowFilter(
-            TableRowSorter<M> sorter,
-            Map<Integer, Set<String>> dropFilters,
-            Map<Integer, String> quickFilters,
-            boolean orMode) {
-        if (dropFilters.isEmpty() && quickFilters.isEmpty()) {
-            sorter.setRowFilter(null);
-        } else {
-            sorter.setRowFilter(new RowFilter<>() {
-                @Override
-                public boolean include(Entry<? extends M, ? extends Integer> e) {
-                    return passesFilters(e, dropFilters, quickFilters, orMode);
-                }
-            });
-        }
     }
 
     public static String buildTableTsv(JTable table) {
@@ -141,11 +107,6 @@ public final class FilterSupport {
         return item;
     }
 
-    public static boolean hasCellSelection(JTable table) {
-        return table.getSelectedRow() >= 0 && table.getSelectedColumn() >= 0
-                && table.getColumnCount() > 0;
-    }
-
     public static void copyTableToClipboard(JTable table) {
         if (table.getRowCount() == 0) return;
         Toolkit.getDefaultToolkit().getSystemClipboard()
@@ -176,17 +137,6 @@ public final class FilterSupport {
         popup.add(sortAsc);
         popup.add(sortDesc);
         popup.add(sortReset);
-    }
-
-    public static void showComboDeletePopup(MouseEvent e, JComboBox<String> combo, Consumer<String> onDelete) {
-        if (!e.isPopupTrigger()) return;
-        String selected = (String) combo.getSelectedItem();
-        if (selected == null || selected.isEmpty()) return;
-        JPopupMenu popup = new JPopupMenu();
-        JMenuItem deleteItem = new JMenuItem("Delete “" + selected + "”", ToolbarIcons.menuDelete());
-        deleteItem.addActionListener(ae -> onDelete.accept(selected));
-        popup.add(deleteItem);
-        popup.show(e.getComponent(), e.getX(), e.getY());
     }
 
     public static JLabel makeMatchLabel() {

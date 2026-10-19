@@ -15,9 +15,8 @@
  */
 package com.mtanalyze.ui;
 
-import com.mtanalyze.model.Entry;
+import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.SwiftMessage;
-import com.prowidesoftware.swift.model.SwiftTagListBlock;
 
 import com.mtanalyze.parser.HintDictionary;
 import com.mtanalyze.ui.view.PanelDecor;
@@ -37,7 +36,6 @@ import javax.swing.table.*;
 
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
-import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.net.URI;
@@ -50,21 +48,20 @@ import java.util.prefs.Preferences;
  * All interactions with the rest of the application (detail panel,
  * file loading) are routed through the {@link Host} callback interface.
  */
-public class MtEntryPanel extends JPanel {
+public class LineItemPanel extends JPanel {
 
     // -----------------------------------------------------------------------
     // Host interface – callbacks to the surrounding application
     // -----------------------------------------------------------------------
     public interface Host {
         void onRowSelected(int modelRow);
-        void onMultipleRowsSelected(List<Entry> entries);
+        void onMultipleRowsSelected(List<LineItem> entries);
         void onRowDeselected();
         void onFilesDropped(List<File> files);
-        boolean isPowerUser();
         void focusDetailTag(ColumnDef cd);
         void switchDetailCard(String card);
-        void exportMessageForRow(int modelRow);
         void showAppendTextDialog();
+        void appendFile();
         void setStatus(String message);
     }
 
@@ -78,7 +75,6 @@ public class MtEntryPanel extends JPanel {
     private static final String TOOLTIP_WRAP_SINGLE = "Entries: single-line – Click to switch to multi-line";
 
 
-    private static final List<String> REF_SEARCH_QUALIFIERS = List.of("SEME", "RELA", "TRCI", "PREV");
 
     private static final String DETAIL_CARD_EDITOR = "editor";
 
@@ -93,10 +89,10 @@ public class MtEntryPanel extends JPanel {
     // -----------------------------------------------------------------------
     // Table components
     // -----------------------------------------------------------------------
-    private EntryTableModel                  entryTableModel;
-    private JTable                           mtEntryTable;
-    private transient TableRowSorter<EntryTableModel> rowSorter;
-    private JScrollPane                      mtEntryScrollPane;
+    private LineItemTableModel                  lineItemTableModel;
+    private JTable                           lineItemTable;
+    private transient TableRowSorter<LineItemTableModel> rowSorter;
+    private JScrollPane                      lineItemScrollPane;
     private ColumnFilterRow                  columnFilterRow;
     private FinFilterRow                     finFilterRow;
     @SuppressWarnings("java:S1450") // must be a field so the lambda keeps a live reference and the timer survives GC
@@ -117,12 +113,12 @@ public class MtEntryPanel extends JPanel {
     // -----------------------------------------------------------------------
     // Data model
     // -----------------------------------------------------------------------
-    private final transient EntryPanelModel model = new EntryPanelModel();
+    private final transient LineItemPanelModel model = new LineItemPanelModel();
 
     // -----------------------------------------------------------------------
     // Constructor
     // -----------------------------------------------------------------------
-    public MtEntryPanel(Host host, Preferences prefs, PrefKeys prefKeys, HintDictionary dict) {
+    public LineItemPanel(Host host, Preferences prefs, PrefKeys prefKeys, HintDictionary dict) {
         super(new BorderLayout());
         this.host     = host;
         this.prefs    = prefs;
@@ -166,7 +162,7 @@ public class MtEntryPanel extends JPanel {
 
         RoundedPanel panel = new RoundedPanel(new BorderLayout(4, 4));
         panel.setBorder(new EmptyBorder(6, 6, 6, 6));
-        panel.add(mtEntryScrollPane, BorderLayout.CENTER);
+        panel.add(lineItemScrollPane, BorderLayout.CENTER);
         return panel;
     }
 
@@ -188,47 +184,46 @@ public class MtEntryPanel extends JPanel {
     // -----------------------------------------------------------------------
 
     private void setupPositionTable() {
-        entryTableModel = new EntryTableModel(model.allEntries());
+        lineItemTableModel = new LineItemTableModel(model.allLineItems());
         columnFilterRow = new ColumnFilterRow(this::applyFinFilters, this::convertDropToQuickFilter);
         finFilterRow    = new FinFilterRow(this::applyFinFilters);
 
-        mtEntryTable = createMtEntryTable();
-        mtEntryTable.setRowHeight(22);
-        mtEntryTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        mtEntryTable.setFillsViewportHeight(true);
-        mtEntryTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        mtEntryTable.getTableHeader().setReorderingAllowed(true);
+        lineItemTable = createLineItemTable();
+        lineItemTable.setRowHeight(22);
+        lineItemTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        lineItemTable.setFillsViewportHeight(true);
+        lineItemTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        lineItemTable.getTableHeader().setReorderingAllowed(true);
 
         setupPositionTableMouseListeners();
-        bindDeleteKeyToPositionTable();
 
-        mtEntryScrollPane = new JScrollPane();
-        mtEntryScrollPane.setViewport(createHintViewport());
-        mtEntryScrollPane.setViewportView(mtEntryTable);
+        lineItemScrollPane = new JScrollPane();
+        lineItemScrollPane.setViewport(createHintViewport());
+        lineItemScrollPane.setViewportView(lineItemTable);
 
-        rowSorter = new TableRowSorter<>(entryTableModel);
-        mtEntryTable.setRowSorter(rowSorter);
+        rowSorter = new TableRowSorter<>(lineItemTableModel);
+        lineItemTable.setRowSorter(rowSorter);
         rowSorter.addRowSorterListener(e -> repackPositionRows());
         repackDebounceTimer = new Timer(120, e -> repackPositionRows());
         repackDebounceTimer.setRepeats(false);
-        mtEntryTable.getColumnModel().addColumnModelListener(columnMarginListener(() -> repackDebounceTimer.restart()));
+        lineItemTable.getColumnModel().addColumnModelListener(columnMarginListener(() -> repackDebounceTimer.restart()));
 
         TransferHandler dropHandler = buildEntriesDropHandler();
-        mtEntryTable.setTransferHandler(dropHandler);
-        mtEntryScrollPane.setTransferHandler(dropHandler);
+        lineItemTable.setTransferHandler(dropHandler);
+        lineItemScrollPane.setTransferHandler(dropHandler);
 
-        mtEntryTable.addComponentListener(new java.awt.event.ComponentAdapter() {
+        lineItemTable.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
                 columnFilterRow.refreshLayout();
                 finFilterRow.refreshLayout();
             }
         });
 
-        setupEntryTableSelectionListener();
+        setupLineItemTableSelectionListener();
     }
 
-    private JTable createMtEntryTable() {
-        return new JTable(entryTableModel) {
+    private JTable createLineItemTable() {
+        return new JTable(lineItemTableModel) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
             @Override
             protected JTableHeader createDefaultTableHeader() {
@@ -237,7 +232,7 @@ public class MtEntryPanel extends JPanel {
                     public String getToolTipText(java.awt.event.MouseEvent e) {
                         int col = columnAtPoint(e.getPoint());
                         if (col < 0) return null;
-                        int modelCol = mtEntryTable.convertColumnIndexToModel(col);
+                        int modelCol = lineItemTable.convertColumnIndexToModel(col);
                         ColumnDef cd = visibleColumnDefAt(modelCol);
                         return cd != null ? buildColumnHeaderTooltip(cd) : null;
                     }
@@ -246,7 +241,7 @@ public class MtEntryPanel extends JPanel {
             @Override
             protected void configureEnclosingScrollPane() {
                 super.configureEnclosingScrollPane();
-                FilterSupport.installFilterRowsInScrollPane(mtEntryScrollPane, getTableHeader(), columnFilterRow, finFilterRow);
+                FilterSupport.installFilterRowsInScrollPane(lineItemScrollPane, getTableHeader(), columnFilterRow, finFilterRow);
             }
         };
     }
@@ -255,30 +250,30 @@ public class MtEntryPanel extends JPanel {
         return new JViewport() {
             @Override protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                if (!model.allEntries().isEmpty()) return;
+                if (!model.allLineItems().isEmpty()) return;
                 PanelDecor.paintHintLines(g, this,
                     "Drop a SWIFT MT file here", "to load it into the Entries view");
             }
         };
     }
 
-    private void setupEntryTableSelectionListener() {
-        mtEntryTable.getSelectionModel().addListSelectionListener(e -> {
+    private void setupLineItemTableSelectionListener() {
+        lineItemTable.getSelectionModel().addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
-            int[] viewRows = mtEntryTable.getSelectedRows();
+            int[] viewRows = lineItemTable.getSelectedRows();
             if (viewRows.length == 0) { host.onRowDeselected(); return; }
             if (viewRows.length > 1) {
                 notifyMultipleSelected(viewRows);
                 return;
             }
-            host.onRowSelected(mtEntryTable.convertRowIndexToModel(viewRows[0]));
+            host.onRowSelected(lineItemTable.convertRowIndexToModel(viewRows[0]));
         });
     }
 
     private void notifyMultipleSelected(int[] viewRows) {
-        List<Entry> entries = new ArrayList<>();
+        List<LineItem> entries = new ArrayList<>();
         for (int vr : viewRows) {
-            com.mtanalyze.model.Entry entry = model.getEntryForRow(mtEntryTable.convertRowIndexToModel(vr));
+            com.mtanalyze.model.LineItem entry = model.getLineItemForRow(lineItemTable.convertRowIndexToModel(vr));
             if (entry != null) entries.add(entry);
         }
         host.onMultipleRowsSelected(entries);
@@ -288,8 +283,7 @@ public class MtEntryPanel extends JPanel {
         return new FileListTransferHandler() {
             @Override
             protected boolean handleFiles(List<File> files) {
-                List<File> fileFiles = new ArrayList<>();
-                for (File f : files) if (f.isFile()) fileFiles.add(f);
+                List<File> fileFiles = files.stream().filter(File::isFile).toList();
                 if (fileFiles.isEmpty()) return false;
                 host.onFilesDropped(fileFiles);
                 return true;
@@ -297,30 +291,16 @@ public class MtEntryPanel extends JPanel {
         };
     }
 
-    private void bindDeleteKeyToPositionTable() {
-        String actionKey = "deleteSelectedRow";
-        mtEntryTable.getInputMap(JComponent.WHEN_FOCUSED)
-                     .put(KeyStroke.getKeyStroke("DELETE"), actionKey);
-        mtEntryTable.getActionMap().put(actionKey, new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) {
-                if (!host.isPowerUser()) return;
-                int viewRow = mtEntryTable.getSelectedRow();
-                if (viewRow < 0) return;
-                deleteFinRow(mtEntryTable.convertRowIndexToModel(viewRow));
-            }
-        });
-    }
-
     // -----------------------------------------------------------------------
     // Mouse listeners – header and row context menus
     // -----------------------------------------------------------------------
 
     private void setupPositionTableMouseListeners() {
-        mtEntryTable.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
+        lineItemTable.getTableHeader().addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed (java.awt.event.MouseEvent e) { maybeShowHeaderPopup(e); }
             @Override public void mouseReleased(java.awt.event.MouseEvent e) { syncColumnOrder(); maybeShowHeaderPopup(e); }
         });
-        mtEntryTable.addMouseListener(new java.awt.event.MouseAdapter() {
+        lineItemTable.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed (java.awt.event.MouseEvent e) { maybeShowRowPopup(e); }
             @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybeShowRowPopup(e); }
             @Override public void mouseClicked (java.awt.event.MouseEvent e) { onRowDoubleClick(e); }
@@ -329,9 +309,9 @@ public class MtEntryPanel extends JPanel {
 
     private void maybeShowHeaderPopup(java.awt.event.MouseEvent e) {
         if (!e.isPopupTrigger()) return;
-        int viewCol = mtEntryTable.getTableHeader().columnAtPoint(e.getPoint());
+        int viewCol = lineItemTable.getTableHeader().columnAtPoint(e.getPoint());
         if (viewCol < 0) return;
-        int modelCol = mtEntryTable.convertColumnIndexToModel(viewCol);
+        int modelCol = lineItemTable.convertColumnIndexToModel(viewCol);
         ColumnDef cd = visibleColumnDefAt(viewCol);
         if (cd == null) return;
         showHeaderContextMenu(e, viewCol, modelCol, cd);
@@ -339,17 +319,17 @@ public class MtEntryPanel extends JPanel {
 
     private void maybeShowRowPopup(java.awt.event.MouseEvent e) {
         if (!e.isPopupTrigger()) return;
-        int viewRow = mtEntryTable.rowAtPoint(e.getPoint());
-        int viewCol = mtEntryTable.columnAtPoint(e.getPoint());
+        int viewRow = lineItemTable.rowAtPoint(e.getPoint());
+        int viewCol = lineItemTable.columnAtPoint(e.getPoint());
         if (viewRow < 0) return;
-        mtEntryTable.setRowSelectionInterval(viewRow, viewRow);
-        int modelRow = mtEntryTable.convertRowIndexToModel(viewRow);
+        lineItemTable.setRowSelectionInterval(viewRow, viewRow);
+        int modelRow = lineItemTable.convertRowIndexToModel(viewRow);
         buildRowContextMenu(modelRow, viewRow, viewCol).show(e.getComponent(), e.getX(), e.getY());
     }
 
     private void onRowDoubleClick(java.awt.event.MouseEvent e) {
         if (e.getClickCount() != 2 || e.isPopupTrigger()) return;
-        int viewCol = mtEntryTable.columnAtPoint(e.getPoint());
+        int viewCol = lineItemTable.columnAtPoint(e.getPoint());
         if (viewCol < 0) return;
         ColumnDef cd = visibleColumnDefAt(viewCol);
         if (cd != null) host.focusDetailTag(cd);
@@ -361,7 +341,7 @@ public class MtEntryPanel extends JPanel {
         popup.addSeparator();
         JMenuItem moveFirst = new JMenuItem("Move to Start",  ToolbarIcons.menuMoveFirst());
         moveFirst.addActionListener(ae -> {
-            mtEntryTable.getColumnModel().moveColumn(viewCol, 0);
+            lineItemTable.getColumnModel().moveColumn(viewCol, 0);
             syncColumnOrder();
         });
         popup.add(moveFirst);
@@ -391,6 +371,9 @@ public class MtEntryPanel extends JPanel {
         appendItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         appendItem.addActionListener(ae -> host.showAppendTextDialog());
         popup.add(appendItem);
+        JMenuItem appendFileItem = new JMenuItem("Append...", ToolbarIcons.menuAppendFile());
+        appendFileItem.addActionListener(ae -> host.appendFile());
+        popup.add(appendFileItem);
 
         // ── Navigate / View ───────────────────────────────────────────────
         popup.addSeparator();
@@ -401,11 +384,10 @@ public class MtEntryPanel extends JPanel {
             popup.add(showInDetail);
         }
         addShowInEditorMenuItem(popup, modelRow);
-        Entry rowEntry = model.getEntryForRow(modelRow);
-        if (rowEntry != null) {
-            String mtVal = rowEntry.data().get(EntryPanelModel.MT_COL_KEY);
+        LineItem rowLineItem = model.getLineItemForRow(modelRow);
+        if (rowLineItem != null) {
+            String mtVal = rowLineItem.data().get(LineItemPanelModel.MT_COL_KEY);
             if (mtVal != null && mtVal.length() > 2) popup.add(makeIsoDocItem(mtVal));
-            addGenerateConfirmationItem(popup, modelRow, rowEntry);
         }
 
         // ── Display ───────────────────────────────────────────────────────
@@ -414,25 +396,11 @@ public class MtEntryPanel extends JPanel {
 
         // ── Search & Filter ───────────────────────────────────────────────
         popup.addSeparator();
-        addReferenceSearchMenuItem(popup, viewRow, viewCol);
         addAppendToFilterMenuItem(popup, viewRow, viewCol);
         JMenuItem clearFiltersItem = new JMenuItem("Clear All Filters", ToolbarIcons.menuFilterClear());
         clearFiltersItem.addActionListener(ae -> clearAllFilters());
         popup.add(clearFiltersItem);
 
-        // ── Export ───────────────────────────────────────────────────────
-        if (host.isPowerUser()) {
-            popup.addSeparator();
-            popup.add(makeExportMessageMenuItem(modelRow));
-        }
-
-        // ── Destructive ───────────────────────────────────────────────────
-        if (host.isPowerUser()) {
-            popup.addSeparator();
-            JMenuItem deleteItem = new JMenuItem("Delete Row", ToolbarIcons.menuDelete());
-            deleteItem.addActionListener(ae -> deleteFinRow(modelRow));
-            popup.add(deleteItem);
-        }
         return popup;
     }
 
@@ -440,7 +408,7 @@ public class MtEntryPanel extends JPanel {
         JCheckBoxMenuItem item = new JCheckBoxMenuItem("Multi-line Rows");
         item.setSelected(!singleLineMode);
         item.addActionListener(ae -> {
-            singleLineMode = !item.isSelected();
+            singleLineMode = !singleLineMode;
             wrapBtn.setIcon(singleLineMode ? ToolbarIcons.wrapSingle() : ToolbarIcons.wrapMulti());
             wrapBtn.setToolTipText(singleLineMode ? TOOLTIP_WRAP_SINGLE : TOOLTIP_WRAP_MULTI);
             rebuildPositionTable();
@@ -450,7 +418,7 @@ public class MtEntryPanel extends JPanel {
     }
 
     private void addShowInEditorMenuItem(JPopupMenu popup, int modelRow) {
-        String path = getRowValue(modelRow, EntryPanelModel.FILE_COL_KEY);
+        String path = getRowValue(modelRow, LineItemPanelModel.FILE_COL_KEY);
         if (path.isEmpty()) return;
         JMenuItem item = new JMenuItem("View Source", ToolbarIcons.menuViewSource());
         item.addActionListener(ae -> host.switchDetailCard(DETAIL_CARD_EDITOR));
@@ -465,7 +433,7 @@ public class MtEntryPanel extends JPanel {
                 Desktop.getDesktop().browse(new URI(
                     "https://www.iso20022.org/15022/uhb/finmt" + mtNum.toLowerCase() + ".htm"));
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(MtEntryPanel.this,
+                JOptionPane.showMessageDialog(LineItemPanel.this,
                     "Browser could not be opened:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
             }
@@ -473,84 +441,18 @@ public class MtEntryPanel extends JPanel {
         return item;
     }
 
-    /**
-     * Adds the "Generate MT 54x Settlement Confirmation" item for MT 536 rows.
-     * The concrete target type (544-547) is derived from the transaction's
-     * {@code :22H::REDE//} and {@code :22H::PAYM//} settlement indicators; when no
-     * transaction details are present the item is shown disabled so the feature
-     * stays discoverable.
-     */
-    private void addGenerateConfirmationItem(JPopupMenu popup, int modelRow, Entry rowEntry) {
-        if (!"MT536".equals(rowEntry.data().get(EntryPanelModel.MT_COL_KEY))) return;
-        String confirmType = com.mtanalyze.export.Mt54xGenerator.detectConfirmationType(rowEntry);
-        if (confirmType == null) {
-            JMenuItem disabled = new JMenuItem("Generate MT 54x (no transaction details found)",
-                    ToolbarIcons.menuViewSource());
-            disabled.setEnabled(false);
-            popup.add(disabled);
-            return;
-        }
-        JMenuItem item = new JMenuItem(
-                "Generate MT " + confirmType + " (Settlement Confirmation)",
-                ToolbarIcons.menuViewSource());
-        item.addActionListener(ae -> generateConfirmation(modelRow, confirmType));
-        popup.add(item);
-    }
-
-    private void generateConfirmation(int modelRow, String confirmType) {
-        Entry entry      = model.getEntryForRow(modelRow);
-        SwiftMessage msg = model.getMessageForRow(modelRow);
-        if (entry == null || msg == null) {
-            host.setStatus("No SWIFT message for selected entry.");
-            return;
-        }
-        String text = new com.mtanalyze.export.Mt54xGenerator().generate(msg, entry);
-        showGeneratedSource("Generated MT " + confirmType + " – Settlement Confirmation", text);
-        host.setStatus("Generated MT " + confirmType + " from MT 536 entry.");
-    }
-
-    /** Opens a non-modal source window showing the given SWIFT message text. */
-    private void showGeneratedSource(String title, String text) {
-        com.mtanalyze.ui.view.SourcePanel sourcePanel = new com.mtanalyze.ui.view.SourcePanel();
-        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), title,
-                Dialog.ModalityType.MODELESS);
-        dialog.getContentPane().add(sourcePanel);
-        dialog.setSize(660, 580);
-        dialog.setLocationRelativeTo(this);
-        sourcePanel.showMessage(text);
-        dialog.setVisible(true);
-    }
-
-    private JMenuItem makeExportMessageMenuItem(int modelRow) {
-        JMenuItem item = new JMenuItem("Export Message…", ToolbarIcons.menuExport());
-        item.addActionListener(ae -> host.exportMessageForRow(modelRow));
-        return item;
-    }
-
     // -----------------------------------------------------------------------
     // Context-menu helpers – filter & search
     // -----------------------------------------------------------------------
 
-    private void addReferenceSearchMenuItem(JPopupMenu popup, int viewRow, int viewCol) {
-        if (!host.isPowerUser()) return;
-        if (viewRow < 0 || viewRow >= mtEntryTable.getRowCount()) return;
-        Object cellVal = mtEntryTable.getValueAt(viewRow, viewCol);
-        String value = cellVal != null ? cellVal.toString().trim() : "";
-        if (value.isEmpty()) return;
-        String label = value.length() > 30 ? value.substring(0, 27) + "..." : value;
-        JMenuItem item = new JMenuItem("Reference Search: " + label, ToolbarIcons.menuSearch());
-        item.addActionListener(ae -> applyReferenceSearch(value));
-        popup.add(item);
-    }
-
     private void addAppendToFilterMenuItem(JPopupMenu popup, int viewRow, int viewCol) {
-        if (viewRow < 0 || viewCol < 0 || mtEntryTable.getColumnCount() == 0) return;
-        Object cellVal = mtEntryTable.getValueAt(viewRow, viewCol);
+        if (viewRow < 0 || viewCol < 0 || lineItemTable.getColumnCount() == 0) return;
+        Object cellVal = lineItemTable.getValueAt(viewRow, viewCol);
         String raw = cellVal != null ? cellVal.toString().trim() : "";
         int nl = raw.indexOf('\n');
         String value = nl >= 0 ? raw.substring(0, nl).trim() : raw;
         if (value.isEmpty()) return;
-        int modelCol = mtEntryTable.convertColumnIndexToModel(viewCol);
+        int modelCol = lineItemTable.convertColumnIndexToModel(viewCol);
         String label = value.length() > 25 ? value.substring(0, 22) + "…" : value;
         JMenuItem item = new JMenuItem("Add to Quick Filter: " + label, ToolbarIcons.menuFilterAdd());
         item.addActionListener(ae -> {
@@ -567,7 +469,7 @@ public class MtEntryPanel extends JPanel {
         JMenuItem item = new JMenuItem("Copy", ToolbarIcons.menuCopy());
         item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
         item.addActionListener(ae -> {
-            Object value = mtEntryTable.getValueAt(viewRow, viewCol);
+            Object value = lineItemTable.getValueAt(viewRow, viewCol);
             String text  = value != null ? value.toString() : "";
             Toolkit.getDefaultToolkit().getSystemClipboard()
                    .setContents(new StringSelection(text), null);
@@ -589,7 +491,7 @@ public class MtEntryPanel extends JPanel {
     }
 
     private String tableToTsv() {
-        return buildTableTsv(mtEntryTable);
+        return buildTableTsv(lineItemTable);
     }
 
     static String buildTableTsv(JTable table) {
@@ -606,18 +508,18 @@ public class MtEntryPanel extends JPanel {
     }
 
     private void navigateFinMatch(int direction) {
-        int rowCount = mtEntryTable.getRowCount();
+        int rowCount = lineItemTable.getRowCount();
         if (rowCount == 0) return;
-        int current = mtEntryTable.getSelectedRow();
+        int current = lineItemTable.getSelectedRow();
         int next;
         if (current < 0) {
             next = direction > 0 ? 0 : rowCount - 1;
         } else {
             next = (current + direction + rowCount) % rowCount;
         }
-        mtEntryTable.setRowSelectionInterval(next, next);
-        mtEntryTable.scrollRectToVisible(mtEntryTable.getCellRect(next, 0, true));
-        mtEntryTable.requestFocusInWindow();
+        lineItemTable.setRowSelectionInterval(next, next);
+        lineItemTable.scrollRectToVisible(lineItemTable.getCellRect(next, 0, true));
+        lineItemTable.requestFocusInWindow();
     }
 
     private void applyFinFilters() {
@@ -637,16 +539,15 @@ public class MtEntryPanel extends JPanel {
         } else {
             applyActiveFinFilter(lq, dropFilters, quickFilters);
         }
-        mtEntryTable.repaint();
+        lineItemTable.repaint();
     }
 
     private void applyActiveFinFilter(String lq,
             Map<Integer, Set<String>> dropFilters, Map<Integer, String> quickFilters) {
-        final boolean orMode = finFilterRow != null && finFilterRow.isOrMode();
         rowSorter.setRowFilter(new RowFilter<>() {
             @Override
-            public boolean include(Entry<? extends EntryTableModel, ? extends Integer> e) {
-                return FilterSupport.passesFilters(e, dropFilters, quickFilters, orMode)
+            public boolean include(Entry<? extends LineItemTableModel, ? extends Integer> e) {
+                return FilterSupport.passesFilters(e, dropFilters, quickFilters)
                     && passesTextSearch(e, lq);
             }
         });
@@ -665,7 +566,7 @@ public class MtEntryPanel extends JPanel {
 
     @SuppressWarnings("java:S4968")
     private static boolean passesTextSearch(
-            RowFilter.Entry<? extends EntryTableModel, ? extends Integer> e, String lq) {
+            RowFilter.Entry<? extends LineItemTableModel, ? extends Integer> e, String lq) {
         if (lq.isEmpty()) return true;
         for (int i = 0; i < e.getValueCount(); i++) {
             Object v = e.getValue(i);
@@ -679,22 +580,9 @@ public class MtEntryPanel extends JPanel {
         FilterSupport.convertDropToQuickFilter(columnFilterRow, finFilterRow);
     }
 
-    /** Used internally by {@link #applyReferenceSearch} — Reference Search needs OR
-     *  semantics across its qualifier columns since a row only ever carries the searched
-     *  value in one of them. There is no user-facing AND/OR toggle any more. */
-    private void setOrMode(boolean orMode) {
-        if (finFilterRow != null) finFilterRow.setOrMode(orMode);
-    }
-
-    public void applyReferenceSearch(String value) {
-        setOrMode(true);
-        if (finFilterRow != null) finFilterRow.setFilterByQualifiers(REF_SEARCH_QUALIFIERS, value);
-    }
-
     public void clearAllFilters() {
         if (columnFilterRow  != null) columnFilterRow.clearAll();
         if (finFilterRow     != null) finFilterRow.clearAll();
-        setOrMode(false);
     }
 
     public void appendToEntryFilterByQualifier(String qualifier, String value) {
@@ -706,16 +594,16 @@ public class MtEntryPanel extends JPanel {
     // -----------------------------------------------------------------------
 
     private void syncColumnOrder() {
-        int n = mtEntryTable.getColumnModel().getColumnCount();
+        int n = lineItemTable.getColumnModel().getColumnCount();
         if (n == 0) return;
         List<ColumnDef> active = model.columnDefs();
         List<ColumnDef> reordered = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
-            String lbl = String.valueOf(mtEntryTable.getColumnModel().getColumn(i).getHeaderValue());
+            String lbl = String.valueOf(lineItemTable.getColumnModel().getColumn(i).getHeaderValue());
             for (ColumnDef cd : active)
                 if (cd.isVisible() && cd.label.equals(lbl)) { reordered.add(cd); break; }
         }
-        for (ColumnDef cd : active) if (!cd.isVisible()) reordered.add(cd);
+        active.stream().filter(cd -> !cd.isVisible()).forEach(reordered::add);
         active.clear(); active.addAll(reordered);
         saveColumnPrefs();
     }
@@ -789,16 +677,15 @@ public class MtEntryPanel extends JPanel {
 
     /** Hides every currently visible column that has no non-blank value in the currently filtered rows. */
     private void hideEmptyColumns() {
-        int rowCount = mtEntryTable.getRowCount();
+        int rowCount = lineItemTable.getRowCount();
         if (rowCount == 0) return;
-        List<ColumnDef> visibleDefs = new ArrayList<>();
-        for (ColumnDef cd : model.columnDefs()) if (cd.isVisible()) visibleDefs.add(cd);
+        List<ColumnDef> visibleDefs = model.columnDefs().stream().filter(ColumnDef::isVisible).toList();
         boolean changed = false;
         for (int modelCol = 0; modelCol < visibleDefs.size(); modelCol++) {
             boolean hasValue = false;
             for (int viewRow = 0; viewRow < rowCount; viewRow++) {
-                int modelRow = mtEntryTable.convertRowIndexToModel(viewRow);
-                Object val = entryTableModel.getValueAt(modelRow, modelCol);
+                int modelRow = lineItemTable.convertRowIndexToModel(viewRow);
+                Object val = lineItemTableModel.getValueAt(modelRow, modelCol);
                 if (val != null && !val.toString().isBlank()) { hasValue = true; break; }
             }
             if (!hasValue) { visibleDefs.get(modelCol).setVisible(false); changed = true; }
@@ -811,11 +698,10 @@ public class MtEntryPanel extends JPanel {
     public void rebuildPositionTable() {
         List<ColumnDef> activeDefs = model.columnDefs();
         List<Map<String, String>> activeRows = model.getRowData();
-        List<ColumnDef> visible = new ArrayList<>();
-        for (ColumnDef cd : activeDefs) if (cd.isVisible()) visible.add(cd);
-        entryTableModel.update(visible);
+        List<ColumnDef> visible = activeDefs.stream().filter(ColumnDef::isVisible).toList();
+        lineItemTableModel.update(visible);
         configureTableColumns(visible);
-        TableColumnModel tcm = mtEntryTable.getColumnModel();
+        TableColumnModel tcm = lineItemTable.getColumnModel();
         Map<String, Set<String>> savedDropFilters = columnFilterRow != null
                 ? columnFilterRow.getActiveFiltersByKey() : Collections.emptyMap();
         Map<String, String> savedFinFilters = finFilterRow != null
@@ -833,17 +719,10 @@ public class MtEntryPanel extends JPanel {
 
     private void configureTableColumns(List<ColumnDef> visible) {
         for (int i = 0; i < visible.size(); i++) {
-            TableColumn col = mtEntryTable.getColumnModel().getColumn(i);
-            if (EntryPanelModel.TYPE_COL_KEY.equals(visible.get(i).key)) {
-                col.setPreferredWidth(36);
-                col.setMinWidth(36);
-                col.setMaxWidth(36);
-                col.setCellRenderer(new TypeIconRenderer());
-            } else {
-                col.setPreferredWidth(visible.get(i).qualifier.isEmpty() ? 110 : 140);
-                col.setCellRenderer(new PositionCellTooltipRenderer(
-                        () -> finSearchText, visible.get(i), () -> singleLineMode, dict));
-            }
+            TableColumn col = lineItemTable.getColumnModel().getColumn(i);
+            col.setPreferredWidth(visible.get(i).qualifier.isEmpty() ? 110 : 140);
+            col.setCellRenderer(new PositionCellTooltipRenderer(
+                    () -> finSearchText, visible.get(i), () -> singleLineMode, dict));
         }
     }
 
@@ -858,23 +737,23 @@ public class MtEntryPanel extends JPanel {
     }
 
     private void repackPositionRows() {
-        if (mtEntryTable == null) return;
+        if (lineItemTable == null) return;
         if (singleLineMode) {
-            for (int vr = 0; vr < mtEntryTable.getRowCount(); vr++)
-                mtEntryTable.setRowHeight(vr, 22);
+            for (int vr = 0; vr < lineItemTable.getRowCount(); vr++)
+                lineItemTable.setRowHeight(vr, 22);
             return;
         }
-        FontMetrics fm  = mtEntryTable.getFontMetrics(mtEntryTable.getFont());
+        FontMetrics fm  = lineItemTable.getFontMetrics(lineItemTable.getFont());
         int lineH       = fm.getHeight();
-        int colCount    = mtEntryTable.getColumnCount();
-        for (int vr = 0; vr < mtEntryTable.getRowCount(); vr++) {
+        int colCount    = lineItemTable.getColumnCount();
+        for (int vr = 0; vr < lineItemTable.getRowCount(); vr++) {
             int maxLines = 1;
             for (int vc = 0; vc < colCount; vc++) {
-                Object val = mtEntryTable.getValueAt(vr, vc);
+                Object val = lineItemTable.getValueAt(vr, vc);
                 String text = val != null ? val.toString() : "";
                 if (text.contains("\n")) maxLines = Math.max(maxLines, countLines(text));
             }
-            mtEntryTable.setRowHeight(vr, Math.max(22, maxLines * lineH + 4));
+            lineItemTable.setRowHeight(vr, Math.max(22, maxLines * lineH + 4));
         }
     }
 
@@ -885,7 +764,7 @@ public class MtEntryPanel extends JPanel {
     }
 
     // -----------------------------------------------------------------------
-    // Data model – delegates to EntryPanelModel
+    // Data model – delegates to LineItemPanelModel
     // -----------------------------------------------------------------------
 
     public void clear()                                                    { model.clear(); }
@@ -898,30 +777,16 @@ public class MtEntryPanel extends JPanel {
     public void loadBatch(List<SwiftMessage> msgs, List<ColumnDef> cols)   { model.loadBatch(msgs, cols); }
     public void mergeBatch(List<SwiftMessage> msgs, List<ColumnDef> cols)  { model.mergeBatch(msgs, cols); }
 
-    public void deleteFinRow(int modelRow) {
-        model.deleteRow(modelRow);
-        entryTableModel.rowDeleted(modelRow);
-        host.setStatus("Row deleted.");
-    }
-
     // -----------------------------------------------------------------------
     // Data-access helpers (called by the main app)
     // -----------------------------------------------------------------------
 
-    public JTable                    getTable()                              { return mtEntryTable; }
+    public JTable                    getTable()                              { return lineItemTable; }
     public JTextField                getSearchField()                        { return finSearchField; }
     public List<SwiftMessage>        getLoadedMessages()                    { return model.getLoadedMessages(); }
-    public List<SwiftMessage>        getVisibleMessages()                   {
-        LinkedHashSet<SwiftMessage> visible = new LinkedHashSet<>();
-        for (int viewRow = 0; viewRow < mtEntryTable.getRowCount(); viewRow++)
-            visible.add(model.getMessageForRow(mtEntryTable.convertRowIndexToModel(viewRow)));
-        return new ArrayList<>(visible);
-    }
     public List<ColumnDef>           getColumnDefs()                        { return model.getColumnDefs(); }
-    public List<Map<String, String>> getRowData()                           { return model.getRowData(); }
-    public List<SwiftTagListBlock>   getFullDisplaySequences()              { return model.getFullDisplaySequences(); }
     public SwiftMessage              getMessageForRow(int r)                { return model.getMessageForRow(r); }
-    public com.mtanalyze.model.Entry getEntryForRow(int r)                 { return model.getEntryForRow(r); }
+    public com.mtanalyze.model.LineItem getLineItemForRow(int r)                 { return model.getLineItemForRow(r); }
     public String                    getRowValue(int r, String key)         { return model.getRowValue(r, key); }
 
     // -----------------------------------------------------------------------
@@ -951,25 +816,6 @@ public class MtEntryPanel extends JPanel {
     // -----------------------------------------------------------------------
     // Cell renderers
     // -----------------------------------------------------------------------
-
-    private static final class TypeIconRenderer extends DefaultTableCellRenderer {
-        @Override
-        public Component getTableCellRendererComponent(JTable table, Object value,
-                boolean isSelected, boolean hasFocus, int row, int col) {
-            super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
-            setHorizontalAlignment(CENTER);
-            setVerticalAlignment(TOP);
-            String type = value != null ? value.toString() : "";
-            switch (type) {
-                case "RECE": setText("<html><font color='#009950'>▼</font></html>"); setToolTipText("Receive");      break;
-                case "DELI": setText("<html><font color='#DC6400'>▲</font></html>"); setToolTipText("Deliver");      break;
-                case "CANC": setText("<html><font color='#CC1111'>✖</font></html>"); setToolTipText("Cancellation"); break;
-                case "REJT": setText("<html><font color='#8B00BB'>⛔</font></html>"); setToolTipText("Rejection");    break;
-                default:     setText(""); setToolTipText(null); break;
-            }
-            return this;
-        }
-    }
 
     private static class PositionCellTooltipRenderer extends HighlightCellRenderer {
         private final transient ColumnDef columnDef;

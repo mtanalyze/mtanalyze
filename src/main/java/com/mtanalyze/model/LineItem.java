@@ -15,6 +15,7 @@
  */
 package com.mtanalyze.model;
 
+import com.mtanalyze.parser.SequenceNames;
 import com.prowidesoftware.swift.model.SwiftTagListBlock;
 import com.prowidesoftware.swift.model.Tag;
 
@@ -23,15 +24,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One row in the entry table. Wraps the flat key/value data together with
- * the two SWIFT block contexts needed for display and deletion.
+ * One row in the entry table: a line item of a statement, i.e. one occurrence of the
+ * repeating row sequence (e.g. one {@code TRAN} of an MT 536), or the whole message for
+ * types without a repeating sequence (e.g. MT 540-548).
+ * Wraps the flat key/value data together with the two SWIFT block contexts needed for
+ * display and deletion.
  * {@code data} is mutable so that synthetic columns (MT type, file, entry type)
  * can be added after parsing.
  */
-public record Entry(
+public record LineItem(
         Map<String, String> data,
         SwiftTagListBlock sequence,
-        SwiftTagListBlock parentContext
+        SwiftTagListBlock parentContext,
+        SequenceNames names
 ) {
     public String getValue(String key) {
         return data.getOrDefault(key, "");

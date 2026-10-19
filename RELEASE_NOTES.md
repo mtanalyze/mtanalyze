@@ -1,25 +1,48 @@
-# MT Analyze v1.1.1
+# MT Analyze v1.2.0
 
 ## Download & Run
 
 **Requirements:** Java 17 or higher
 
 ```bash
-java -jar MT-Analyze-1.1.1.jar
+java -jar MT-Analyze-1.2.0.jar
 ```
 
 ---
 
 ## Changes
 
-- The **MT** column is now pinned as the leftmost column in the MT Entries table, both on first load and after appending more files into a tab.
-- **Save...** now renames the tab to match the file name of the saved SWIFT message.
-- Fixed a potential crash (NullPointerException) while parsing certain SWIFT messages.
+MT Analyze is now a focused **viewer**: it projects SWIFT messages onto a table of line items.
+
+**New**
+- **RJE files:** Open, Append, drag & drop and Paste read RJE files (complete messages separated by `$`) with the Prowide reader.
+- **Paste a bare Block 4:** you choose the message type, the header is built from a Sender and Receiver BIC that default to the Settings.
+- **Sequence designators:** column headers and the Sequence column of the detail panel use the sequence names of the SWIFT specification taken from the Prowide message classes, for example `E1 95R:REAG`. Repeated sequences are numbered `E1`, `E1.2`, `E1.3`.
+- **Messages without a repeating line item** (settlement instructions and confirmations MT 540-548, MT 509, 514-518, 527, 558, 565, 566, 568, 578) are shown as one row per message again.
+- **File > Close** (Ctrl+W) closes the active tab; **Append...** moved to the right-click menu of the table.
+- A tab is renamed after the file when you drop a file onto it.
+- The Maven wrapper (`mvnw`, `mvnw.cmd`) is part of the repository.
+
+**Fixed**
+- Values with a data source scheme keep it, for example `SCOM/CH100025` of `:95R::REAG/SCOM/CH100025`.
+- The *Multi-line Rows* check mark is shown in the Edit menu as well.
+
+**Simplified**
+- The Settings dialog is a single page: appearance (dark / light), Max. entries and the BIC defaults for a pasted Block 4.
+- The table has no Type column and no section headers over the table and the detail panel; the close buttons of the panels are gone.
+
+**Removed**
+- Import of other formats (CSV, Name-Value, log files, plain text, Mainframe CSV) and Import Directory.
+- Excel, CSV and MT export, Save, Export Message and Delete Row, so MT Analyze never changes your data.
+- Validate SWIFT File, Attach Block 5, Generate MT 54x Settlement Confirmation, Reference Search and the AND/OR filter mode.
+- Saved detail filters, the User Dictionary, Add to Dictionary and the Power User mode.
+- Apache POI and its dependencies; the themes IntelliJ and Darcula (Light and Dark remain).
 
 ---
 
 # Older Releases
 
+- **v1.1.1** — MT column pinned as the leftmost column; Save renames the tab; fixed a NullPointerException while parsing certain SWIFT messages.
 - **v1.1.0** — Multiple documents as tabs: each tab is an independent workspace with its own Entries table, filters, column layout and Detail panel.
 - **v1.0.18** — MT 530, MT 564-569 corporate actions and transaction processing support; log import MT type filter now accepts numeric ranges.
 - **v1.0.17** — MT 578 Settlement Allegement support.

@@ -16,17 +16,11 @@
 package com.mtanalyze.ui;
 
 
-import com.mtanalyze.model.Entry;
-import com.mtanalyze.model.EntrySelectionListener;
-import com.mtanalyze.model.MessageOrigin;
+import com.mtanalyze.model.LineItem;
+import com.mtanalyze.model.LineItemListener;
 import com.mtanalyze.model.SwiftMessage;
 import com.mtanalyze.config.SystemConfig;
-import com.mtanalyze.parser.MtFileIO;
-import com.mtanalyze.parser.MtParser;
 import com.mtanalyze.parser.HintDictionary;
-import com.mtanalyze.export.CsvExport;
-import com.mtanalyze.export.ExcelExport;
-import com.mtanalyze.export.MtExport;
 import com.mtanalyze.ui.view.NotificationPanel;
 import com.mtanalyze.ui.view.TagView;
 import com.mtanalyze.util.FileChoosers;
@@ -45,9 +39,10 @@ import java.util.*;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.prefs.Preferences;
+import java.util.stream.IntStream;
 
 /**
- * Main application window. Hosts a tab strip of independent {@link EntryTab} workspaces —
+ * Main application window. Hosts a tab strip of independent {@link LineItemTab} workspaces —
  * each with its own MT Entries table, detail panel and file importer — plus the window-level
  * chrome shared by all of them (menu bar, status bar, settings).
  */
@@ -58,7 +53,6 @@ public class MtAnalyzeFrame extends JFrame {
     private static final String APP_NAME                 = "MT Analyze";
     private static final String GITHUB_URL               = "https://github.com/mtanalyze/mtanalyze";
     private static final String DEVELOPER_URL            = "https://www.linkedin.com/in/ralfschwarz/";
-    private static final String PASTE_MT_SNIPPET        = "Paste MT Snippet";
     private static final String MENU_PASTE              = "Paste";
     private static final String UNTITLED                = "Untitled";
 
@@ -66,12 +60,8 @@ public class MtAnalyzeFrame extends JFrame {
     // Shared services (one instance for the whole window, used by every tab)
     // -----------------------------------------------------------------------
     private final transient SystemConfig        config    = new SystemConfig();
-    private final transient CsvExport           csvExport   = new CsvExport();
-    private final transient MtExport            mtExport    = new MtExport();
-    private final transient ExcelExport         excelExport = new ExcelExport();
-    private final transient ImportService       importService = new ImportService();
     private final transient HintDictionary      dict          = new HintDictionary();
-    private final transient MtEntryPanel.PrefKeys prefKeys;
+    private final transient LineItemPanel.PrefKeys prefKeys;
 
     // -----------------------------------------------------------------------
     // Tabs
@@ -79,22 +69,13 @@ public class MtAnalyzeFrame extends JFrame {
     private JTabbedPane           tabs;
     private JPanel                 contentHost;
     private CardLayout             contentCards;
-    private final List<EntryTab>  openTabs = new ArrayList<>();
+    private final List<LineItemTab>  openTabs = new ArrayList<>();
     private int                   untitledCounter = 0;
     private int                   tabIdSeq        = 0;
 
     // UI fields – shared window chrome
     // -----------------------------------------------------------------------
     private JLabel             statusLabel;
-    private JMenuItem          saveAsMtItem;
-    private JMenuItem          saveExcelItem;
-    private JMenuItem          exportComponentsItem;
-    private JMenuItem          validateFileItem;
-    private JMenuItem          attachBlock5Item;
-    private JMenu              importMenu;
-    private JMenu              exportMenu;
-    private JSeparator         importExportLeadingSeparator;
-    private JSeparator         importExportMiddleSeparator;
 
     private static final Preferences PREFS = Preferences.userNodeForPackage(MtAnalyzeFrame.class);
     private static final String PREF_COL_ORDER  = "col_order";
@@ -105,13 +86,9 @@ public class MtAnalyzeFrame extends JFrame {
     private static final String PREF_WIN_W      = "win_w";
     private static final String PREF_WIN_H      = "win_h";
 
-    private static final String PREF_DARK_MODE            = "dark_mode";  // legacy – used for migration only
-    private static final String PREF_THEME                = "theme";
-    private static final String PREF_CSV_FIELD_SEP        = "csv_field_sep";
-    private static final String PREF_CSV_DECIMAL_SEP      = "csv_decimal_sep";
-    private static final String PREF_USER_DICT             = "user_qualifier_values";
-    private static final String PREF_POWER_USER            = "power_user";
-    private static final String THEME_LIGHT             = "Light";
+    static final String PREF_THEME                = "theme";
+    static final String THEME_LIGHT             = "Light";
+    static final String THEME_DARK              = "Dark";
 
     private JButton    menuSearchBtn;
 
@@ -121,24 +98,14 @@ public class MtAnalyzeFrame extends JFrame {
     private JRadioButtonMenuItem menuSource;
     private JRadioButtonMenuItem menuComponents;
 
-    private static final String SEQ_KEY            = MtParser.SEQ_KEY;
     private static final String ERROR_TITLE         = "Error";
-    private static final String IMPORT_DIR_TITLE    = "Import Directory";
 
     // -----------------------------------------------------------------------
     // Constructor / UI setup
     // -----------------------------------------------------------------------
     public MtAnalyzeFrame() {
         super(APP_NAME);
-        String legacyDict = PREFS.get(PREF_USER_DICT, "");
-        if (!legacyDict.isEmpty()) {
-            dict.loadUserEntriesFromCsv(legacyDict);
-            if (dict.saveUserEntriesToFile(dict.getUserEntries()))
-                PREFS.remove(PREF_USER_DICT);
-        } else {
-            dict.loadUserEntriesFromFile();
-        }
-        prefKeys = new MtEntryPanel.PrefKeys(PREF_COL_ORDER, PREF_COL_VIS);
+        prefKeys = new LineItemPanel.PrefKeys(PREF_COL_ORDER, PREF_COL_VIS);
         initUI();
     }
 
@@ -151,29 +118,16 @@ public class MtAnalyzeFrame extends JFrame {
         setupStatusBar();
         assembleMainLayout();
         openNewTab();
-        applyPowerUserMode();
         bindGlobalShortcuts();
     }
 
     private void setupIcons() {
-        List<java.awt.Image> icons = new ArrayList<>();
-        for (int s : new int[]{16, 24, 32, 48, 64, 128})
-            icons.add(AppIcon.createAppIcon(s));
-        setIconImages(icons);
+        setIconImages(IntStream.of(16, 24, 32, 48, 64, 128).mapToObj(AppIcon::createAppIcon).toList());
     }
 
     private void setupMenuBar() {
         FrameMenuBar.Items items = FrameMenuBar.build(createMenuCallbacks());
         setJMenuBar(items.menuBar());
-        saveAsMtItem         = items.saveAsMtItem();
-        saveExcelItem        = items.saveExcelItem();
-        exportComponentsItem    = items.exportComponentsItem();
-        validateFileItem        = items.validateFileItem();
-        attachBlock5Item        = items.attachBlock5Item();
-        importMenu              = items.importMenu();
-        exportMenu               = items.exportMenu();
-        importExportLeadingSeparator = items.importExportLeadingSeparator();
-        importExportMiddleSeparator  = items.importExportMiddleSeparator();
         menuSearchBtn        = items.searchButton();
         menuNotifications    = items.menuNotifications();
         menuTags             = items.menuTags();
@@ -183,24 +137,10 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private FrameMenuBar.Callbacks createMenuCallbacks() {
-        CsvExport.Prefs csvPrefs = new CsvExport.Prefs(PREFS, PREF_CSV_FIELD_SEP, PREF_CSV_DECIMAL_SEP);
         return new FrameMenuBar.Callbacks(
             this::openNewTab,
-            () -> withActiveTab(EntryTab::onSaveSelectedMtAs),
-            () -> withActiveTab(EntryTab::onSaveExcel),
             this::onOpenFile,
-            this::onAppendFile,
-            this::onImportDirectory,
-            this::onValidateFile,
-            this::onAttachBlock5,
-            () -> withActiveTab(t -> csvExport.export(this, t.entryPanel.getColumnDefs(), t.entryPanel.getRowData(), statusLabel::setText, csvPrefs)),
-            () -> withActiveTab(t -> csvExport.exportComponents(this, t.entryPanel.getFullDisplaySequences(), t.entryPanel.getRowData(), SEQ_KEY, statusLabel::setText, csvPrefs)),
-            () -> withActiveTab(t -> mtExport.export(this, t.entryPanel.getLoadedMessages().stream().map(SwiftMessage::raw).toList(),
-                                  config.getMtExportSender(), config.getMtExportReceiver(),
-                                  statusLabel::setText)),
-            () -> withActiveTab(t -> mtExport.export(this, t.entryPanel.getVisibleMessages().stream().map(SwiftMessage::raw).toList(),
-                                  config.getMtExportSender(), config.getMtExportReceiver(),
-                                  statusLabel::setText)),
+            () -> closeTab(tabs.getSelectedIndex()),
             this::showSettings,
             this::showSearchPopup,
             () -> HelpDialog.show(this),
@@ -210,20 +150,17 @@ public class MtAnalyzeFrame extends JFrame {
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.INSPECTOR)),
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.COMPARE)),
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.EDITOR)),
-            () -> withActiveTab(EntryTab::switchToComponents)
+            () -> withActiveTab(LineItemTab::switchToComponents)
         );
     }
 
     private void showSettings() {
         SettingsDialog.show(this, PREFS, new SettingsDialog.Config(
-            new SettingsDialog.Config.CsvKeys(PREF_CSV_FIELD_SEP, PREF_CSV_DECIMAL_SEP),
-            new SettingsDialog.Config.ThemeConfig(PREF_THEME, this::applyTheme),
+            new SettingsDialog.Config.ThemeConfig(this::applyTheme),
             new SettingsDialog.Config.SystemKeys(
-                config::getMtExportSender, config::getMtExportReceiver,
-                config::getMaxEntries, config::getLogSwiftStart, config::getLogNewlineToken,
-                config::saveSettings),
-            new SettingsDialog.Config.PowerUserConfig(PREF_POWER_USER, this::applyPowerUserMode)),
-            dict);
+                config::getDefaultSenderBic, config::getDefaultReceiverBic,
+                config::getMaxEntries,
+                config::saveSettings)));
     }
 
     private void populateEditMenu(JMenu menu) {
@@ -240,9 +177,9 @@ public class MtAnalyzeFrame extends JFrame {
             FrameLayout.wireTextMenuItems(tf, hasSel, copyItem, cutItem, pasteItem, menu::add);
             return;
         }
-        EntryTab t = activeTab();
+        LineItemTab t = activeTab();
         if (t == null) return;
-        JTable tbl = t.focusedTable != null ? t.focusedTable : t.entryPanel.getTable();
+        JTable tbl = t.focusedTable != null ? t.focusedTable : t.lineItemPanel.getTable();
         int viewRow = tbl.getSelectedRow();
         int viewCol = tbl.getSelectedColumn();
 
@@ -259,11 +196,14 @@ public class MtAnalyzeFrame extends JFrame {
             pasteItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, menuMask));
             pasteItem.addActionListener(e -> t.showAppendTextDialog());
             menu.add(pasteItem);
+            JMenuItem appendItem = new JMenuItem("Append...", ToolbarIcons.menuAppendFile());
+            appendItem.addActionListener(e -> onAppendFile());
+            menu.add(appendItem);
         } else {
-            int modelRow = viewRow >= 0 ? t.entryPanel.getTable().convertRowIndexToModel(viewRow) : -1;
+            int modelRow = viewRow >= 0 ? t.lineItemPanel.getTable().convertRowIndexToModel(viewRow) : -1;
             int safeViewRow = (viewRow >= 0 && viewRow < tbl.getRowCount()) ? viewRow : -1;
             int safeViewCol = Math.max(viewCol, 0);
-            copyPopupItemsToMenu(t.entryPanel.buildRowContextMenu(modelRow, safeViewRow, safeViewCol), menu);
+            copyPopupItemsToMenu(t.lineItemPanel.buildRowContextMenu(modelRow, safeViewRow, safeViewCol), menu);
         }
     }
 
@@ -272,10 +212,12 @@ public class MtAnalyzeFrame extends JFrame {
             if (c instanceof JSeparator) {
                 menu.addSeparator();
             } else if (c instanceof JMenuItem src) {
-                JMenuItem copy = new JMenuItem(src.getText(), src.getIcon());
+                JMenuItem copy = src instanceof JCheckBoxMenuItem check
+                        ? new JCheckBoxMenuItem(src.getText(), src.getIcon(), check.isSelected())
+                        : new JMenuItem(src.getText(), src.getIcon());
                 copy.setEnabled(src.isEnabled());
                 copy.setAccelerator(src.getAccelerator());
-                for (java.awt.event.ActionListener l : src.getActionListeners()) copy.addActionListener(l);
+                Arrays.stream(src.getActionListeners()).forEach(copy::addActionListener);
                 menu.add(copy);
             }
         }
@@ -300,11 +242,11 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private void showSearchPopup() {
-        EntryTab t = activeTab();
+        LineItemTab t = activeTab();
         if (t == null) return;
-        SearchPopup.show(menuSearchBtn, t.entryPanel.getSearchField(),
-            t.entryPanel.finClearBtn, t.entryPanel.finPrevBtn,
-            t.entryPanel.finNextBtn, t.entryPanel.finMatchLabel);
+        SearchPopup.show(menuSearchBtn, t.lineItemPanel.getSearchField(),
+            t.lineItemPanel.finClearBtn, t.lineItemPanel.finPrevBtn,
+            t.lineItemPanel.finNextBtn, t.lineItemPanel.finMatchLabel);
     }
 
     private void setupStatusBar() {
@@ -316,20 +258,20 @@ public class MtAnalyzeFrame extends JFrame {
     // Tab management
     // -----------------------------------------------------------------------
 
-    private EntryTab activeTab() {
+    private LineItemTab activeTab() {
         if (tabs == null) return null;
         int idx = tabs.getSelectedIndex();
         return (idx >= 0 && idx < openTabs.size()) ? openTabs.get(idx) : null;
     }
 
     /** Runs {@code action} against the active tab, if any. */
-    private void withActiveTab(java.util.function.Consumer<EntryTab> action) {
-        EntryTab t = activeTab();
+    private void withActiveTab(java.util.function.Consumer<LineItemTab> action) {
+        LineItemTab t = activeTab();
         if (t != null) action.accept(t);
     }
 
-    private EntryTab openNewTab() {
-        EntryTab tab = new EntryTab();
+    private LineItemTab openNewTab() {
+        LineItemTab tab = new LineItemTab();
         openTabs.add(tab);
         // The JTabbedPane only ever shows the tab strip (see assembleMainLayout) — each tab's
         // real content lives in contentHost's CardLayout instead, switched in onActiveTabChanged().
@@ -344,27 +286,18 @@ public class MtAnalyzeFrame extends JFrame {
 
     private void closeTab(int idx) {
         if (idx < 0 || idx >= openTabs.size()) return;
-        EntryTab closed = openTabs.remove(idx);
+        LineItemTab closed = openTabs.remove(idx);
         tabs.removeTabAt(idx);
         contentHost.remove(closed.content);
         if (openTabs.isEmpty()) openNewTab();
     }
 
     private void onActiveTabChanged() {
-        EntryTab t = activeTab();
+        LineItemTab t = activeTab();
         if (t == null) return;
         contentCards.show(contentHost, t.cardId);
         statusLabel.setText(t.statusText);
-        refreshFileMenuState();
         t.detailCtrl.syncButtons();
-    }
-
-    /** Refreshes the shared File-menu item enablement to reflect the active tab's state. */
-    private void refreshFileMenuState() {
-        EntryTab t = activeTab();
-        if (t == null) return;
-        saveExcelItem.setEnabled(!t.entryPanel.getLoadedMessages().isEmpty());
-        saveAsMtItem.setEnabled(t.entryPanel.getTable().getSelectedRow() >= 0);
     }
 
     // -----------------------------------------------------------------------
@@ -423,9 +356,8 @@ public class MtAnalyzeFrame extends JFrame {
 
     /** True when {@code bounds} overlaps at least one currently connected screen. */
     private static boolean isOnScreen(Rectangle bounds) {
-        for (GraphicsDevice gd : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
-            if (gd.getDefaultConfiguration().getBounds().intersects(bounds)) return true;
-        return false;
+        return Arrays.stream(GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices())
+                .anyMatch(gd -> gd.getDefaultConfiguration().getBounds().intersects(bounds));
     }
 
     // -----------------------------------------------------------------------
@@ -435,8 +367,8 @@ public class MtAnalyzeFrame extends JFrame {
         JFileChooser fc = FileChoosers.create();
         fc.setDialogTitle(title);
         fc.setFileFilter(new FileNameExtensionFilter(
-            "SWIFT Files (*.txt, *.swift, *.mt5xx, *.mt9xx, *.ste, *.log, *.csv)",
-            "txt", "swift", "mt527", "mt536", "mt558", "mt940", "mt950", "ste", "log", "csv"));
+            "RJE Files (*.rje, *.txt)",
+            "rje", "txt"));
         fc.setAcceptAllFileFilterUsed(true);
         return restoreLastDir(fc);
     }
@@ -453,77 +385,18 @@ public class MtAnalyzeFrame extends JFrame {
     // -----------------------------------------------------------------------
 
     private void onOpenFile() {
-        JFileChooser fc = createSwiftFileChooser("Open SWIFT MT File");
+        JFileChooser fc = createSwiftFileChooser("Open RJE File");
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         File file = fc.getSelectedFile();
-        openNewTab().importer.loadFile(file);
+        openNewTab().loadFile(file);
     }
 
     private void onAppendFile() {
-        EntryTab t = activeTab();
+        LineItemTab t = activeTab();
         if (t == null) return;
-        JFileChooser fc = createSwiftFileChooser("Append SWIFT MT File");
+        JFileChooser fc = createSwiftFileChooser("Append RJE File");
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION)
-            t.importer.appendFile(fc.getSelectedFile());
-    }
-
-    private void onImportDirectory() {
-        JFileChooser fc = createSwiftFileChooser(IMPORT_DIR_TITLE);
-        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        File dir = fc.getSelectedFile();
-        openNewTab().importer.importDirectory(dir);
-    }
-
-    private void onValidateFile() {
-        JFileChooser fc = FileChoosers.create();
-        fc.setDialogTitle("Validate SWIFT FIN File");
-        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter(
-            "SWIFT Files (*.txt, *.swift, *.fin, *.ste, *.log)",
-            "txt", "swift", "fin", "ste", "log"));
-        fc.setAcceptAllFileFilterUsed(true);
-        String lastFile = PREFS.get(PREF_LAST_FILE, "");
-        if (!lastFile.isEmpty()) {
-            File lastDir = new File(lastFile).getParentFile();
-            if (lastDir != null && lastDir.exists()) fc.setCurrentDirectory(lastDir);
-        }
-        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        ValidateFileDialog.show(this, fc.getSelectedFile());
-    }
-
-    private void onAttachBlock5() {
-        File initialDir = null;
-        String lastFile = PREFS.get(PREF_LAST_FILE, "");
-        if (!lastFile.isEmpty()) {
-            File d = new File(lastFile).getParentFile();
-            if (d != null && d.exists()) initialDir = d;
-        }
-        AttachBlock5Dialog.show(this, initialDir,
-            path -> statusLabel.setText("Block 5 attached: " + path));
-    }
-
-    /**
-     * Adds one filter token to {@code types}: a plain MT number (e.g. "548") or an inclusive
-     * numeric range (e.g. "540-548"); an optional "MT" prefix is stripped from each side.
-     * A malformed range (non-numeric or start &gt; end) is kept as a single literal token.
-     */
-    private static void addMtTypeFilterToken(String token, java.util.Set<String> types) {
-        String t = token.trim();
-        if (t.isEmpty()) return;
-        int dash = t.indexOf('-');
-        if (dash > 0) {
-            String start = normalizeMtToken(t.substring(0, dash));
-            String end   = normalizeMtToken(t.substring(dash + 1));
-            if (start.matches("\\d+") && end.matches("\\d+") && Integer.parseInt(start) <= Integer.parseInt(end)) {
-                for (int n = Integer.parseInt(start); n <= Integer.parseInt(end); n++) types.add(String.valueOf(n));
-                return;
-            }
-        }
-        types.add(normalizeMtToken(t));
-    }
-
-    private static String normalizeMtToken(String s) {
-        return s.trim().toUpperCase().replaceFirst("^MT\\s*", "");
+            t.appendFile(fc.getSelectedFile());
     }
 
     // -----------------------------------------------------------------------
@@ -552,6 +425,42 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private static JPanel buildAboutPanel() {
+        JPanel panel = createBackdropPanel();
+
+        JLabel title   = aboutLabel(APP_NAME,                            22f, Font.BOLD,   BrandTheme.FG);
+        JLabel version = aboutLabel("Version " + loadVersion(),          12f, Font.PLAIN,  BrandTheme.SUB);
+        JLabel copy    = aboutLabel("© 2026 Centerscout GmbH",           12f, Font.PLAIN,  BrandTheme.FG);
+        JLabel devLink = linkLabel("<html><a href=''>linkedin.com/in/ralfschwarz</a></html>", DEVELOPER_URL);
+        JLabel license = aboutLabel("Licensed under the Apache License, Version 2.0",
+                                                                         11f, Font.PLAIN,  BrandTheme.SUB);
+        JLabel depsHdr = aboutLabel("Uses open source components:",      11f, Font.PLAIN,  BrandTheme.SUB);
+        JLabel dep1    = aboutLabel("Prowide Core — SWIFT parsing (Apache License 2.0)",
+                                                                         11f, Font.PLAIN,  BrandTheme.FG);
+        JLabel dep2    = aboutLabel("FlatLaf — Swing look and feel (Apache License 2.0)",
+                                                                         11f, Font.PLAIN,  BrandTheme.FG);
+        JLabel swift   = aboutLabel("SWIFT is a trademark of S.W.I.F.T. SCRL. (www.swift.com)",
+                                                                         10f, Font.ITALIC, BrandTheme.SUB);
+
+        JLabel github = linkLabel("<html><a href=''>github.com/mtanalyze/mtanalyze</a></html>", GITHUB_URL);
+
+        addRow(panel, title,    6);
+        addRow(panel, version,  4);
+        addRow(panel, github,  14);
+        addAboutDivider(panel);
+        addRow(panel, copy,     4);
+        addRow(panel, devLink,  4);
+        addRow(panel, license, 14);
+        addAboutDivider(panel);
+        addRow(panel, depsHdr,  4);
+        addRow(panel, dep1,     2);
+        addRow(panel, dep2,    14);
+        addAboutDivider(panel);
+        panel.add(swift);
+        return panel;
+    }
+
+    /** A vertical box panel with the brand background, the constellation backdrop and a bordered frame. */
+    private static JPanel createBackdropPanel() {
         JPanel panel = new JPanel() {
             @Override protected void paintComponent(Graphics g0) {
                 super.paintComponent(g0);
@@ -570,39 +479,6 @@ public class MtAnalyzeFrame extends JFrame {
         panel.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(BrandTheme.BORDER, 1),
             new EmptyBorder(20, 36, 18, 36)));
-
-        JLabel title   = aboutLabel(APP_NAME,                            22f, Font.BOLD,   BrandTheme.FG);
-        JLabel version = aboutLabel("Version " + loadVersion(),          12f, Font.PLAIN,  BrandTheme.SUB);
-        JLabel copy    = aboutLabel("© 2026 Centerscout GmbH",           12f, Font.PLAIN,  BrandTheme.FG);
-        JLabel devLink = linkLabel("<html><a href=''>linkedin.com/in/ralfschwarz</a></html>", DEVELOPER_URL);
-        JLabel license = aboutLabel("Licensed under the Apache License, Version 2.0",
-                                                                         11f, Font.PLAIN,  BrandTheme.SUB);
-        JLabel depsHdr = aboutLabel("Uses open source components:",      11f, Font.PLAIN,  BrandTheme.SUB);
-        JLabel dep1    = aboutLabel("Prowide Core — SWIFT parsing (Apache License 2.0)",
-                                                                         11f, Font.PLAIN,  BrandTheme.FG);
-        JLabel dep2    = aboutLabel("FlatLaf — Swing look and feel (Apache License 2.0)",
-                                                                         11f, Font.PLAIN,  BrandTheme.FG);
-        JLabel dep3    = aboutLabel("Apache POI — Excel export (Apache License 2.0)",
-                                                                         11f, Font.PLAIN,  BrandTheme.FG);
-        JLabel swift   = aboutLabel("SWIFT is a trademark of S.W.I.F.T. SCRL. (www.swift.com)",
-                                                                         10f, Font.ITALIC, BrandTheme.SUB);
-
-        JLabel github = linkLabel("<html><a href=''>github.com/mtanalyze/mtanalyze</a></html>", GITHUB_URL);
-
-        addRow(panel, title,    6);
-        addRow(panel, version,  4);
-        addRow(panel, github,  14);
-        addAboutDivider(panel);
-        addRow(panel, copy,     4);
-        addRow(panel, devLink,  4);
-        addRow(panel, license, 14);
-        addAboutDivider(panel);
-        addRow(panel, depsHdr,  4);
-        addRow(panel, dep1,     2);
-        addRow(panel, dep2,     2);
-        addRow(panel, dep3,    14);
-        addAboutDivider(panel);
-        panel.add(swift);
         return panel;
     }
 
@@ -655,38 +531,13 @@ public class MtAnalyzeFrame extends JFrame {
             setupThemeLookAndFeel(theme);
             installAlternateRowColor(theme);
             com.formdev.flatlaf.FlatLaf.updateUI();
-        } catch (UnsupportedLookAndFeelException | ReflectiveOperationException ex) { /* L&F not available */ }
+        } catch (UnsupportedLookAndFeelException ex) { /* L&F not available */ }
     }
 
-    private boolean isPowerUser() {
-        return PREFS.getBoolean(PREF_POWER_USER, false);
-    }
-
-    /** Sets visibility on every non-null component. */
-    private static void setVisible(boolean visible, Component... components) {
-        for (Component c : components) if (c != null) c.setVisible(visible);
-    }
-
-    private void applyPowerUserMode() {
-        boolean on = isPowerUser();
-        setVisible(on,
-            exportComponentsItem, validateFileItem, attachBlock5Item,
-            importMenu, exportMenu, importExportLeadingSeparator, importExportMiddleSeparator);
-        JMenuBar bar = getJMenuBar();
-        if (bar != null) { bar.revalidate(); bar.repaint(); }
-    }
-
-    private static void setupThemeLookAndFeel(String theme) throws UnsupportedLookAndFeelException, ReflectiveOperationException {
-        switch (theme) {
-            case THEME_LIGHT: UIManager.setLookAndFeel(new com.formdev.flatlaf.FlatLightLaf());   break;
-            case "IntelliJ": UIManager.setLookAndFeel(new com.formdev.flatlaf.FlatIntelliJLaf()); break;
-            case "Dark":     UIManager.setLookAndFeel(new com.formdev.flatlaf.FlatDarkLaf());     break;
-            case "Darcula":  UIManager.setLookAndFeel(new com.formdev.flatlaf.FlatDarculaLaf());  break;
-            default:
-                LookAndFeel laf = (LookAndFeel) Class.forName(theme)
-                    .getDeclaredConstructor().newInstance();
-                UIManager.setLookAndFeel(laf);
-        }
+    private static void setupThemeLookAndFeel(String theme) throws UnsupportedLookAndFeelException {
+        UIManager.setLookAndFeel(isDarkTheme(theme)
+            ? new com.formdev.flatlaf.FlatDarkLaf()
+            : new com.formdev.flatlaf.FlatLightLaf());
     }
 
     static void installAlternateRowColor(String theme) {
@@ -697,10 +548,7 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     static boolean isDarkTheme(String theme) {
-        return switch (theme) {
-            case "Dark", "Darcula"      -> true;
-            default                      -> false;
-        };
+        return !THEME_LIGHT.equals(theme);
     }
 
     public static void launch() {
@@ -708,19 +556,14 @@ public class MtAnalyzeFrame extends JFrame {
         System.setProperty("com.apple.mrj.application.apple.menu.about.name", APP_NAME);
         setDockIcon();
         Preferences prefs = Preferences.userNodeForPackage(MtAnalyzeFrame.class);
-        String theme = prefs.get(PREF_THEME, null);
-        if (theme == null) {
-            // migrate from old boolean pref
-            theme = prefs.getBoolean(PREF_DARK_MODE, true) ? "Dark" : THEME_LIGHT;
-        }
-        final String finalTheme = theme;
+        final String theme = prefs.get(PREF_THEME, THEME_DARK);
         SwingUtilities.invokeLater(() -> {
             try {
-                setupThemeLookAndFeel(finalTheme);
-            } catch (UnsupportedLookAndFeelException | ReflectiveOperationException ex) {
+                setupThemeLookAndFeel(theme);
+            } catch (UnsupportedLookAndFeelException ex) {
                 com.formdev.flatlaf.FlatDarkLaf.setup();
             }
-            installAlternateRowColor(finalTheme);
+            installAlternateRowColor(theme);
             MtAnalyzeFrame frame = new MtAnalyzeFrame();
             frame.setVisible(true);
         });
@@ -737,30 +580,29 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     // =========================================================================================
-    // EntryTab – one self-contained workspace (entries table + detail panel + importer).
+    // LineItemTab – one self-contained workspace (entries table + detail panel + importer).
     // Inner (non-static) so it can reach the window's shared services and dialog helpers
     // the same way the old single-workspace code did.
     // =========================================================================================
-    private final class EntryTab {
+    private final class LineItemTab {
 
-        final MtEntryPanel          entryPanel;
+        final LineItemPanel          lineItemPanel;
         final TagView                tagPanel;
         final DetailPanelController  detailCtrl;
-        final FileImporter           importer;
         final JComponent             content;
         final String                 cardId;
-        final List<EntrySelectionListener> selectionListeners = new ArrayList<>();
+        final List<LineItemListener> selectionListeners = new ArrayList<>();
 
         JTable focusedTable;
         String statusText = "Ready. Please open a SWIFT MT file (Ctrl+O).";
         String title;
 
-        EntryTab() {
+        LineItemTab() {
             title  = UNTITLED + " " + (++untitledCounter);
             cardId = "tab" + (++tabIdSeq);
 
-            entryPanel = new MtEntryPanel(createEntryPanelHost(), PREFS, prefKeys, dict);
-            entryPanel.init();
+            lineItemPanel = new LineItemPanel(createLineItemPanelHost(), PREFS, prefKeys, dict);
+            lineItemPanel.init();
 
             tagPanel = new TagView(createTagPanelHost(), PREFS, dict);
             selectionListeners.add(tagPanel);
@@ -769,27 +611,16 @@ public class MtAnalyzeFrame extends JFrame {
                 else                             deactivateComponents(true);
             });
             trackFocus(tagPanel.getTable());
-            trackFocus(entryPanel.getTable());
+            trackFocus(lineItemPanel.getTable());
 
-            JPanel tranListPanel = entryPanel.buildContentPanel();
-            JLabel entriesTitle  = new JLabel("MT Entries");
-            entriesTitle.setFont(entriesTitle.getFont().deriveFont(Font.BOLD));
-            JButton appendBtn = new JButton("+");
-            appendBtn.setMargin(new Insets(1, 5, 1, 5));
-            appendBtn.setToolTipText("Append file");
-            appendBtn.addActionListener(e -> onAppendFile());
-            JButton pasteBtn = new JButton(ToolbarIcons.clipboardIcon());
-            pasteBtn.setMargin(new Insets(1, 4, 1, 4));
-            pasteBtn.setToolTipText(PASTE_MT_SNIPPET);
-            pasteBtn.addActionListener(e -> showAppendTextDialog());
-            JPanel entriesWrapper = FrameLayout.wrapDetailCard(tranListPanel, entriesTitle, this::clearEntries, appendBtn, pasteBtn);
+            JPanel lineItemsPanel = lineItemPanel.buildContentPanel();
 
             detailCtrl = new DetailPanelController(tagPanel, this::syncDetailMenuItems);
             JPanel detailCardPanel = detailCtrl.buildCardPanel();
             selectionListeners.add(detailCtrl.sourcePanel());
             selectionListeners.add(detailCtrl.diffPanel());
 
-            JSplitPane innerSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, entriesWrapper, detailCardPanel);
+            JSplitPane innerSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, lineItemsPanel, detailCardPanel);
             innerSplit.setResizeWeight(0.65);
             detailCtrl.setSplit(innerSplit);
             JPanel detailBar = detailCtrl.buildDetailBar();
@@ -799,8 +630,6 @@ public class MtAnalyzeFrame extends JFrame {
             center.add(detailBar,  BorderLayout.EAST);
             content = center;
 
-            importer = new FileImporter(createImportContext());
-
             SwingUtilities.invokeLater(detailCtrl::collapse);
         }
 
@@ -808,66 +637,35 @@ public class MtAnalyzeFrame extends JFrame {
         // Host implementations
         // -------------------------------------------------------------------
 
-        private MtEntryPanel.Host createEntryPanelHost() {
-            return new MtEntryPanel.Host() {
+        private LineItemPanel.Host createLineItemPanelHost() {
+            return new LineItemPanel.Host() {
                 @Override public void onRowSelected(int modelRow) {
                     detailCtrl.expandIfNeeded();
-                    dispatchSingleEntry(modelRow);
-                    refreshFileMenuState();
+                    dispatchSingleLineItem(modelRow);
                 }
-                @Override public void onMultipleRowsSelected(List<Entry> entries) {
+                @Override public void onMultipleRowsSelected(List<LineItem> entries) {
                     switchDetailCard(DetailPanelController.COMPARE);
                     detailCtrl.expandIfNeeded();
-                    for (EntrySelectionListener l : selectionListeners) l.onMultipleEntries(entries);
-                    refreshFileMenuState();
+                    for (LineItemListener l : selectionListeners) l.onMultipleLineItems(entries);
                 }
                 @Override public void onRowDeselected() {
                     collapseDetailPanel();
                     dispatchDeselect();
-                    refreshFileMenuState();
                 }
                 @Override public void onFilesDropped(List<File> files) { appendDroppedFiles(files); }
-                @Override public boolean isPowerUser() { return MtAnalyzeFrame.this.isPowerUser(); }
                 @Override public void focusDetailTag(ColumnDef cd) { tagPanel.focusTag(cd); }
-                @Override public void switchDetailCard(String card) { EntryTab.this.switchDetailCard(card); }
-                @Override public void exportMessageForRow(int modelRow) {
-                    mtExport.exportSingle(MtAnalyzeFrame.this,
-                        entryPanel.getMessageForRow(modelRow).raw(),
-                        config.getMtExportSender(),
-                        config.getMtExportReceiver(),
-                        entryPanel.getRowValue(modelRow, EntryPanelModel.FILE_COL_KEY),
-                        statusLabel::setText);
-                }
-                @Override public void showAppendTextDialog() { EntryTab.this.showAppendTextDialog(); }
+                @Override public void switchDetailCard(String card) { LineItemTab.this.switchDetailCard(card); }
+                @Override public void showAppendTextDialog() { LineItemTab.this.showAppendTextDialog(); }
+                @Override public void appendFile() { MtAnalyzeFrame.this.onAppendFile(); }
                 @Override public void setStatus(String message) { setStatusText(message); }
             };
         }
 
         private TagView.Host createTagPanelHost() {
             return new TagView.Host() {
-                @Override public boolean isPowerUser() { return MtAnalyzeFrame.this.isPowerUser(); }
-                @Override public JMenuItem makeReferenceSearchItem(String value) { return EntryTab.this.makeReferenceSearchItem(value); }
-                @Override public JMenuItem makeCopyCellItem(JTable t, int vr, int vc) { return EntryTab.this.makeCopyCellItem(t, vr, vc); }
-                @Override public JMenuItem makeCopyTableItem(JTable t) { return EntryTab.this.makeCopyTableItem(t); }
-                @Override public void showAddToDictionaryDialog(String q, String v) { HintDictionaryDialog.showAddEntry(MtAnalyzeFrame.this, q, v, dict); }
-                @Override public void appendToEntryFilterByQualifier(String q, String v) { entryPanel.appendToEntryFilterByQualifier(q, v); }
-            };
-        }
-
-        private ImportContext createImportContext() {
-            return new ImportContext() {
-                @Override public Frame         frame()                          { return MtAnalyzeFrame.this; }
-                @Override public SystemConfig  config()                         { return MtAnalyzeFrame.this.config; }
-                @Override public ImportService importService()                  { return MtAnalyzeFrame.this.importService; }
-                @Override public String        promptMtType(String m)           { return EntryTab.this.promptMtType(m); }
-                @Override public java.util.Optional<java.util.Set<String>> promptMtTypeFilter(String f) { return EntryTab.this.promptMtTypeFilter(f); }
-                @Override public void          onNew()                          { clearEntries(); }
-                @Override public void          onFileLoaded(ImportBatch b, File f)              { EntryTab.this.onFileLoaded(b, f); }
-                @Override public void          onDirectoryLoaded(ImportBatch b, File d, int n)  { EntryTab.this.onDirectoryLoaded(b, d, n); }
-                @Override public void          onContentAppended(ImportBatch b)                  { EntryTab.this.onContentAppended(b); }
-                @Override public void          onFileAppended(File f)           { EntryTab.this.onFileAppended(f); }
-                @Override public void          error(String m)                  { EntryTab.this.error(m); }
-                @Override public void          fileError(String v, Exception e) { EntryTab.this.fileError(v, e); }
+                @Override public JMenuItem makeCopyCellItem(JTable t, int vr, int vc) { return LineItemTab.this.makeCopyCellItem(t, vr, vc); }
+                @Override public JMenuItem makeCopyTableItem(JTable t) { return LineItemTab.this.makeCopyTableItem(t); }
+                @Override public void appendToEntryFilterByQualifier(String q, String v) { lineItemPanel.appendToEntryFilterByQualifier(q, v); }
             };
         }
 
@@ -887,17 +685,6 @@ public class MtAnalyzeFrame extends JFrame {
                     focusedTable = table;
                 }
             });
-        }
-
-        private JMenuItem makeReferenceSearchItem(String value) {
-            String label = value.length() > 30 ? value.substring(0, 27) + "..." : value;
-            JMenuItem item = new JMenuItem("Reference Search: " + label, ToolbarIcons.menuSearch());
-            item.addActionListener(ae -> applyReferenceSearch(value));
-            return item;
-        }
-
-        private void applyReferenceSearch(String value) {
-            entryPanel.applyReferenceSearch(value);
         }
 
         private JMenuItem makeCopyCellItem(JTable table, int viewRow, int viewCol) {
@@ -931,80 +718,22 @@ public class MtAnalyzeFrame extends JFrame {
             if (statusLabel != null) statusLabel.setText("Table copied to clipboard.");
         }
 
-        /**
-         * Shows a combo-box dialog asking the user to choose a message type.
-         * Returns the type number (e.g. "536") or null for Auto-detect / cancelled.
-         */
-        private String promptMtType(String message) {
-            JComboBox<String> combo = new JComboBox<>(MtFileIO.getMtTypeItems());
-            int result = JOptionPane.showConfirmDialog(MtAnalyzeFrame.this,
-                    new Object[]{message, combo},
-                    "Select Message Type", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
-            if (result != JOptionPane.OK_OPTION) return null;
-            String selected = (String) combo.getSelectedItem();
-            if (selected == null || selected.startsWith("Auto")) return null;
-            return selected.replaceAll("\\D", "");
-        }
-
-        private java.util.Optional<java.util.Set<String>> promptMtTypeFilter(String logFileName) {
-            String input = JOptionPane.showInputDialog(MtAnalyzeFrame.this,
-                    "Filter MT types in " + logFileName
-                        + "\n(comma-separated, ranges allowed, e.g. 527,540-548,558 – empty = all types):",
-                    "Import Log Filter", JOptionPane.QUESTION_MESSAGE);
-            if (input == null) return java.util.Optional.empty();
-            java.util.Set<String> types = new java.util.LinkedHashSet<>();
-            for (String token : input.split("[,;]+")) {
-                addMtTypeFilterToken(token, types);
-            }
-            return java.util.Optional.of(types);
-        }
-
         private void warnLimitReached() {
             int max = config.getMaxEntries();
             JOptionPane.showMessageDialog(MtAnalyzeFrame.this,
-                    "Entry limit of " + max + " reached. Some entries were not loaded.\n"
+                    "Limit of " + max + " line items reached. Some line items were not loaded.\n"
                     + "Increase 'Max. entries' in Settings to load more.",
-                    "Entry Limit Reached", JOptionPane.WARNING_MESSAGE);
-        }
-
-        void onSaveSelectedMtAs() {
-            JTable table = entryPanel.getTable();
-            int viewRow = table.getSelectedRow();
-            if (viewRow < 0) {
-                statusLabel.setText("Select an entry in MT Entries first.");
-                return;
-            }
-            int modelRow = table.convertRowIndexToModel(viewRow);
-            SwiftMessage msg = entryPanel.getMessageForRow(modelRow);
-            if (msg == null) {
-                statusLabel.setText("No SWIFT message for selected entry.");
-                return;
-            }
-            File saved = mtExport.exportSingle(MtAnalyzeFrame.this,
-                msg.raw(),
-                config.getMtExportSender(),
-                config.getMtExportReceiver(),
-                entryPanel.getRowValue(modelRow, EntryPanelModel.FILE_COL_KEY),
-                statusLabel::setText);
-            if (saved != null) updateTitle(saved.getName());
-        }
-
-        void onSaveExcel() {
-            excelExport.exportComponents(MtAnalyzeFrame.this,
-                entryPanel.getFullDisplaySequences(),
-                entryPanel.getRowData(),
-                SEQ_KEY,
-                statusLabel::setText);
+                    "Limit Reached", JOptionPane.WARNING_MESSAGE);
         }
 
         void onFileLoaded(ImportBatch batch, File file) {
             notifyProwideLog(batch);
             if (batch.totalParsed == 0) { error("No valid SWIFT messages found."); return; }
             tagPanel.clear();
-            entryPanel.clearSearch();
-            entryPanel.loadBatch(batch.messages, batch.columnDefs);
-            entryPanel.applyColumnPrefs();
-            entryPanel.rebuildPositionTable();
+            lineItemPanel.clearSearch();
+            lineItemPanel.loadBatch(batch.messages, batch.columnDefs);
+            lineItemPanel.applyColumnPrefs();
+            lineItemPanel.rebuildPositionTable();
             selectFirstRow();
             int n = batch.totalParsed;
             setStatus("Loaded: " + file.getAbsolutePath());
@@ -1014,46 +743,91 @@ public class MtAnalyzeFrame extends JFrame {
             updateTitle(file.getName());
             notifyBatchErrors(batch.errors);
             if (batch.limitReached) warnLimitReached();
-            refreshFileMenuState();
-        }
-
-        void onDirectoryLoaded(ImportBatch batch, File dir, int fileCount) {
-            entryPanel.clearSearch();
-            entryPanel.mergeBatch(batch.messages, batch.columnDefs);
-            entryPanel.applyColumnPrefs();
-            entryPanel.rebuildPositionTable();
-            selectFirstRow();
-            int n = batch.totalParsed;
-            String msg = "Imported " + n + (n == 1 ? MSG_SINGULAR : MSG_PLURAL)
-                + " from " + fileCount + (fileCount == 1 ? " file" : " files")
-                + " in " + dir.getName();
-            setStatus(msg);
-            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.INFO, "Import complete",
-                msg + " (" + entryPanel.getLoadedMessages().size() + " messages total)");
-            notifyBatchErrors(batch.errors);
-            notifyProwideLog(batch);
-            updateTitle(dir.getName());
-            if (batch.limitReached) warnLimitReached();
-            refreshFileMenuState();
         }
 
         void onContentAppended(ImportBatch batch) {
-            entryPanel.mergeBatch(batch.messages, batch.columnDefs);
-            entryPanel.applyColumnPrefs();
-            entryPanel.rebuildPositionTable();
+            lineItemPanel.mergeBatch(batch.messages, batch.columnDefs);
+            lineItemPanel.applyColumnPrefs();
+            lineItemPanel.rebuildPositionTable();
             setStatus("Appended: " + batch.totalParsed + (batch.totalParsed == 1 ? MSG_SINGULAR : MSG_PLURAL));
             notifyBatchErrors(batch.errors);
             notifyProwideLog(batch);
             if (batch.limitReached) warnLimitReached();
-            refreshFileMenuState();
         }
 
         void onFileAppended(File file) {
-            int total = entryPanel.getLoadedMessages().size();
+            int total = lineItemPanel.getLoadedMessages().size();
             setStatus("Appended: " + file.getAbsolutePath());
             detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.INFO, "File appended",
                 file.getName() + " (" + total + " messages total)");
-            refreshFileMenuState();
+        }
+
+        /** Reads an RJE file into this tab. */
+        void loadFile(File file) {
+            try {
+                onFileLoaded(RjeImporter.fromFile(file, config.getMaxEntries()), file);
+            } catch (IOException ex) {
+                fileError("loading", ex);
+            }
+        }
+
+        /** Appends the messages of an RJE file to this tab; returns whether any message was added. */
+        boolean appendFile(File file) {
+            try {
+                if (finalizeAppend(RjeImporter.fromFile(file, config.getMaxEntries())) > 0) {
+                    onFileAppended(file);
+                    return true;
+                }
+            } catch (IOException ex) {
+                fileError("appending", ex);
+            }
+            return false;
+        }
+
+        /**
+         * Appends pasted text: RJE content (complete messages) as is, a bare Block 4 wrapped into a
+         * message with the configured BICs after asking for its type.
+         * Returns the number parsed, -1 on errors only, 0 if empty or cancelled.
+         */
+        int appendFromContent(String content) {
+            String text = content.trim();
+            if (!text.contains("{1:")) {
+                Block4Header header = promptBlock4Header();
+                if (header == null) return 0;
+                text = RjeImporter.wrapBlock4(text, header.mtType(), header.sender(), header.receiver());
+            }
+            return finalizeAppend(RjeImporter.fromText(text, config.getMaxEntries()));
+        }
+
+        private record Block4Header(String mtType, String sender, String receiver) {}
+
+        /** Asks for the message type and BICs of a pasted Block 4; the BICs default to the Settings. */
+        private Block4Header promptBlock4Header() {
+            JComboBox<String> typeCombo = new JComboBox<>(LineItemPanelModel.supportedTypes().toArray(new String[0]));
+            JTextField sender   = new JTextField(config.getDefaultSenderBic(), 14);
+            JTextField receiver = new JTextField(config.getDefaultReceiverBic(), 14);
+            JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+            form.add(new JLabel("Message type:")); form.add(typeCombo);
+            form.add(new JLabel("Sender BIC:"));   form.add(sender);
+            form.add(new JLabel("Receiver BIC:")); form.add(receiver);
+            int result = JOptionPane.showConfirmDialog(MtAnalyzeFrame.this,
+                    new Object[]{"Header for the pasted Block 4:", form},
+                    "Pasted Block 4", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (result != JOptionPane.OK_OPTION) return null;
+            return new Block4Header((String) typeCombo.getSelectedItem(),
+                    sender.getText().trim(), receiver.getText().trim());
+        }
+
+        private int finalizeAppend(ImportBatch batch) {
+            if (batch.totalParsed > 0) {
+                onContentAppended(batch);
+                return batch.totalParsed;
+            }
+            if (batch.errors > 0 || !batch.prowideLog.isEmpty()) {
+                onContentAppended(batch);
+                return -1;  // signals AppendTextDialog to close and show notifications
+            }
+            return 0;  // truly empty input – keep dialog open for retry
         }
 
         void fileError(String verb, Exception ex) {
@@ -1080,19 +854,14 @@ public class MtAnalyzeFrame extends JFrame {
         }
 
         private void selectFirstRow() {
-            if (entryPanel.getTable().getRowCount() > 0) {
-                entryPanel.getTable().setRowSelectionInterval(0, 0);
-                entryPanel.getTable().scrollRectToVisible(entryPanel.getTable().getCellRect(0, 0, true));
+            if (lineItemPanel.getTable().getRowCount() > 0) {
+                lineItemPanel.getTable().setRowSelectionInterval(0, 0);
+                lineItemPanel.getTable().scrollRectToVisible(lineItemPanel.getTable().getCellRect(0, 0, true));
             }
         }
 
         void showAppendTextDialog() {
-            AppendTextDialog.show(
-                MtAnalyzeFrame.this,
-                () -> promptMtType("Select the message type for this content."),
-                    importer::appendFromContent,
-                chunks -> importer.appendFromContent(chunks, null, null, MessageOrigin.NAME_VALUE)
-            );
+            AppendTextDialog.show(MtAnalyzeFrame.this, this::appendFromContent);
         }
 
         void switchDetailCard(String card) {
@@ -1115,7 +884,6 @@ public class MtAnalyzeFrame extends JFrame {
         private void deactivateComponents(boolean rebuildModel) {
             tagPanel.setComponentsButtonSelected(false);
             if (this == activeTab() && menuComponents != null) menuComponents.setSelected(false);
-            detailCtrl.resetTitleToTags();
             if (!tagPanel.isComponentsMode()) return;
             if (rebuildModel) tagPanel.rebuildModel(false);
             detailCtrl.syncButtons();
@@ -1135,31 +903,27 @@ public class MtAnalyzeFrame extends JFrame {
             detailCtrl.expandIfNeeded();
         }
 
-        private void dispatchSingleEntry(int modelRow) {
-            Entry entry = entryPanel.getEntryForRow(modelRow);
-            SwiftMessage msg = entryPanel.getMessageForRow(modelRow);
+        private void dispatchSingleLineItem(int modelRow) {
+            LineItem entry = lineItemPanel.getLineItemForRow(modelRow);
+            SwiftMessage msg = lineItemPanel.getMessageForRow(modelRow);
             if (entry == null || msg == null) { dispatchDeselect(); return; }
-            for (EntrySelectionListener l : selectionListeners) l.onSingleEntry(entry, msg);
+            for (LineItemListener l : selectionListeners) l.onSingleLineItem(entry, msg);
         }
 
         private void dispatchDeselect() {
-            for (EntrySelectionListener l : selectionListeners) l.onDeselect();
+            for (LineItemListener l : selectionListeners) l.onDeselect();
         }
 
-        /** Drops onto the entry table append to the current data instead of replacing it. */
+        /**
+         * Drops onto the line item table append to the current data instead of replacing it;
+         * the tab is renamed after the dropped file (or the first one and the number of further files).
+         */
         private void appendDroppedFiles(List<File> files) {
-            for (File f : files) importer.appendFile(f);
-        }
-
-        void clearEntries() {
-            detailCtrl.showCard(DetailPanelController.INSPECTOR);
-            entryPanel.clearSearch();
-            entryPanel.clear();
-            entryPanel.rebuildPositionTable();
-            tagPanel.clear();
-            setStatus("New model created.");
-            updateTitle(UNTITLED + " " + untitledCounter);
-            refreshFileMenuState();
+            // sequential stream: the files are appended in the order they were dropped
+            List<File> appended = files.stream().filter(this::appendFile).toList();
+            if (appended.isEmpty()) return;
+            String name = appended.get(0).getName();
+            updateTitle(appended.size() == 1 ? name : name + " +" + (appended.size() - 1));
         }
 
         void error(String msg) {

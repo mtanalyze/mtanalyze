@@ -77,6 +77,7 @@ public final class HelpDialog {
 
 
         return "<html><head>" /* + buildCss(fgHex, bgHex, codeBg, divider, ff, fs) */ + "</head><body>"
+            + buildOverviewSection()
             + buildShortcutsSection()
             + buildTabsSection()
             + buildFilterRowSection()
@@ -85,14 +86,34 @@ public final class HelpDialog {
             + "</body></html>";
     }
 
+    private static String buildOverviewSection() {
+        return "<h2>Overview</h2>"
+            + "<p>MT Analyze reads SWIFT messages from <b>RJE files</b> (complete messages separated by "
+            + "<code>$</code>) and shows them as a table of <b>line items</b>: each repeating line item sequence "
+            + "of a statement (e.g. one <code>TRAN</code> of an MT 536) becomes one row. Messages without such a "
+            + "sequence (e.g. settlement instructions and confirmations) are shown as a single row for the whole message.</p>"
+            + "<table>"
+            + "<tr><th>Action</th><th>How</th></tr>"
+            + "<tr><td>Load into a new tab</td><td><b>File &gt; Open...</b></td></tr>"
+            + "<tr><td>Add to the current tab</td><td>Right-click &gt; <b>Append...</b> (also in the <b>Edit</b> menu), "
+                + "or drop RJE files onto the table</td></tr>"
+            + "<tr><td>Add pasted text</td><td><b>Ctrl+V</b> / right-click &gt; <b>Paste</b> — RJE text, or a bare Block 4 (you choose the message type; the "
+                + "header uses the message type and BICs you confirm; the BICs default to the Settings)</td></tr>"
+            + "</table>"
+            + "<p>Supported are statements of MT 530, 535, 536, 537, 564, 567, 569, 940 and 950 as well as "
+            + "other messages with a <code>TRAN</code> sequence (several line items per statement), and "
+            + "MT 509, 514-518, 527, 540-548, 558, 565, 566, 568 and 578 (one line item per message). "
+            + "Other message types are skipped and reported in the Notifications panel.</p>"
+            + "<hr/>";
+    }
+
     private static String buildShortcutsSection() {
         return "<h2>Keyboard Shortcuts</h2>"
             + "<table>"
             + "<tr><th>Key</th><th>Action</th></tr>"
-            + "<tr><td><code>Ctrl+N</code></td><td>New Tab — open an empty MT Entries tab</td></tr>"
-            + "<tr><td><code>Ctrl+O</code></td><td>Open... — load a SWIFT MT file into a new tab</td></tr>"
-            + "<tr><td><code>Ctrl+S</code></td><td>Save... — export the active tab's view as an MT file</td></tr>"
-            + "<tr><td><code>Ctrl+E</code></td><td>Save Excel... — export the active tab's view as an Excel file</td></tr>"
+            + "<tr><td><code>Ctrl+N</code></td><td>New — open an empty tab</td></tr>"
+            + "<tr><td><code>Ctrl+O</code></td><td>Open... — load an RJE file into a new tab</td></tr>"
+            + "<tr><td><code>Ctrl+W</code></td><td>Close — close the active tab</td></tr>"
             + "<tr><td><code>Ctrl+Q</code></td><td>Exit the application</td></tr>"
             + "<tr><td><code>Ctrl+F</code></td><td>Focus the MT Entries search field (search only applies to that view)</td></tr>"
             + "<tr><td><code>Ctrl+D</code></td><td>Show / hide the active tab's Detail panel</td></tr>"
@@ -103,9 +124,8 @@ public final class HelpDialog {
             + "<tr><td><code>Ctrl+7</code></td><td>Show Components in the Detail panel</td></tr>"
             + "<tr><td><code>Ctrl+C</code></td><td>Copy selected cell value to clipboard</td></tr>"
             + "<tr><td><code>Ctrl+X</code></td><td>Cut selected text (text fields only)</td></tr>"
-            + "<tr><td><code>Ctrl+V</code></td><td>Paste (text fields), or open the paste dialog to append raw SWIFT text</td></tr>"
+            + "<tr><td><code>Ctrl+V</code></td><td>Paste (text fields), or open the paste dialog to append RJE text or a Block 4</td></tr>"
             + "<tr><td><code>Ctrl+T</code></td><td>Copy Table — copy headers and all visible rows as tab-separated values</td></tr>"
-            + "<tr><td><code>Delete</code></td><td>Remove the selected row from the current view</td></tr>"
             + "<tr><td><code>F1</code></td><td>Open this help dialog</td></tr>"
             + "<tr><td><code>Esc</code></td><td>Close this dialog</td></tr>"
             + "</table>"
@@ -117,10 +137,10 @@ public final class HelpDialog {
         return "<h2>Tabs</h2>"
             + "<p>Each tab is an independent workspace with its own MT Entries table, filters, "
             + "column layout and Detail panel. Click <b>+</b> at the end of the tab strip or press "
-            + "<code>Ctrl+N</code> for an empty tab; <b>File &gt; Open...</b> or <b>Import Directory...</b> "
-            + "always loads into a new tab, while <b>Append</b>, <b>Save</b> and the "
-            + "Export actions apply to the active tab. Close a tab with the <b>×</b> on the tab itself; "
-            + "closing the last tab opens a fresh empty one.</p>"
+            + "<code>Ctrl+N</code> for an empty tab; <b>File &gt; Open...</b> "
+            + "always loads into a new tab, while <b>Append</b> "
+            + "applies to the active tab. Close a tab with <b>File &gt; Close</b> (<code>Ctrl+W</code>) "
+            + "or the <b>×</b> on the tab itself; closing the last tab opens a fresh empty one.</p>"
             + "<hr/>";
     }
 
@@ -187,14 +207,17 @@ public final class HelpDialog {
             + "<tr><td><b>Copy</b></td><td>Copies the clicked cell's text to the clipboard</td></tr>"
             + "<tr><td><b>Copy Table</b></td>"
                 + "<td>Copies headers and all visible rows as tab-separated values — paste directly into Excel</td></tr>"
-            + "<tr><td><b>Paste</b></td><td>Open the paste dialog to append raw SWIFT text to the current view</td></tr>"
+            + "<tr><td><b>Paste</b></td><td>Open the paste dialog to append RJE text or a Block 4 to the current view</td></tr>"
+            + "<tr><td><b>Append...</b></td><td>Append the messages of an RJE file to the current view</td></tr>"
             + "<tr><td><b>Goto Tag</b></td>"
                 + "<td>Selects and scrolls to the corresponding tag row in the detail panel. "
                 + "Also triggered by <b>double-click</b> on a cell. "
                 + "The correct occurrence is resolved automatically when the same tag appears multiple times.</td></tr>"
-            + "<tr><td><b>Export Message</b></td><td>Export the raw SWIFT MT message for this row</td></tr>"
-            + "<tr><td><b>Show in Editor</b></td><td>Open the source file in the system default text editor</td></tr>"
-            + "<tr><td><b>Delete Row</b></td><td>Remove the selected row from the current view</td></tr>"
+            + "<tr><td><b>View Source</b></td><td>Show the message's source text in the Detail panel</td></tr>"
+            + "<tr><td><b>Lookup ISO 15022 Doku</b></td><td>Open the ISO 15022 documentation of the message type in the browser</td></tr>"
+            + "<tr><td><b>Multi-line Rows</b></td><td>Toggle between multi-line and single-line rows</td></tr>"
+            + "<tr><td><b>Add to Quick Filter</b></td><td>Append the clicked cell's value to the Quick Filter of its column</td></tr>"
+            + "<tr><td><b>Clear All Filters</b></td><td>Clear all dropdown and Quick Filters</td></tr>"
             + "</table>"
             + "<h3>Entries Table — column header</h3>"
             + "<table>"
@@ -202,20 +225,29 @@ public final class HelpDialog {
             + "<tr><td><b>↑ Sort ascending / ↓ Sort descending</b></td><td>Sort the table by this column</td></tr>"
             + "<tr><td><b>✕ Clear sort</b></td><td>Remove all sort keys</td></tr>"
             + "<tr><td><b>⇤ Move to Start</b></td><td>Move this column to the first position</td></tr>"
-            + "<tr><td><b>Hide</b></td><td>Hide this column</td></tr>"
+            + "<tr><td><b>Hide Column</b></td><td>Hide this column</td></tr>"
+            + "<tr><td><b>Hide Empty Columns</b></td><td>Hide all columns without any value</td></tr>"
+            + "<tr><td><b>Show/Hide Columns…</b></td><td>Open the column chooser</td></tr>"
             + "</table>"
             + "<h3>Filter Row button</h3>"
             + "<table>"
             + "<tr><th>Item</th><th>Description</th></tr>"
             + "<tr><td><b>Convert to Quick Filter</b></td>"
                 + "<td>Convert all active dropdown selections to Quick Filter expressions and clear the dropdown filter</td></tr>"
+            + "<tr><td><b>Clear Auto Filter</b></td><td>Clear all dropdown selections</td></tr>"
+            + "</table>"
+            + "<h3>Quick Filter field</h3>"
+            + "<table>"
+            + "<tr><th>Item</th><th>Description</th></tr>"
+            + "<tr><td><b>Copy / Cut / Paste</b></td><td>Edit the text of the field</td></tr>"
+            + "<tr><td><b>Clear Quick Filter</b></td><td>Clear all Quick Filter fields</td></tr>"
             + "</table>"
             + "<h3>Detail Panel — cell</h3>"
             + "<table>"
             + "<tr><th>Item</th><th>Description</th></tr>"
             + "<tr><td><b>Copy</b></td><td>Copies the clicked cell's text to the clipboard</td></tr>"
             + "<tr><td><b>Copy Table</b></td><td>Copies the full detail view as tab-separated values</td></tr>"
-            + "<tr><td><b>Add to Dictionary</b></td><td>Add the selected value to the qualifier/value dictionary for hover tooltips</td></tr>"
+            + "<tr><td><b>Add to Quick Filter</b></td><td>Append the value to the Quick Filter of the matching column (needs a qualifier)</td></tr>"
             + "</table>";
     }
 }

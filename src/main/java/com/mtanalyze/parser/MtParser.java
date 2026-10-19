@@ -15,7 +15,7 @@
  */
 package com.mtanalyze.parser;
 
-import com.mtanalyze.model.Entry;
+import com.mtanalyze.model.LineItem;
 import com.prowidesoftware.swift.model.SwiftTagListBlock;
 import com.prowidesoftware.swift.model.Tag;
 import com.prowidesoftware.swift.model.mt.AbstractMT;
@@ -37,17 +37,23 @@ public class MtParser {
      */
     public static final String SEQ_KEY = "\t_SEQ_\t";
 
+    /** Row sequence marker for messages without a repeating line item: the whole block 4 is one row. */
+    public static final String WHOLE_MESSAGE = "MSG";
+
     /** Name of the leaf sequence that becomes one table row (e.g. "TRAN" for MT 536, "SUBBAL" for MT 535). */
     private final String rowSeqName;
 
     private final Lookups          lookups    = new Lookups();
-    private final List<Entry>      entries    = new ArrayList<>();
+    /** Sequence designators of the message being parsed and the designator of each data tag's sequence. */
+    private SequenceNames          names      = SequenceNames.NONE;
+    private Map<Tag, String>       tagSeq     = Map.of();
+    private final List<LineItem>      lineItems    = new ArrayList<>();
     private final List<ColumnDef>  columnDefs = new ArrayList<>();
     private final Set<String>      knownColKeys = new HashSet<>();
 
     public MtParser(String rowSeqName)   { this.rowSeqName = rowSeqName; }
 
-    public List<Entry>     getEntries()    { return entries; }
+    public List<LineItem>     getLineItems()    { return lineItems; }
     public List<ColumnDef> getColumnDefs() { return columnDefs; }
 
     /**
@@ -58,15 +64,19 @@ public class MtParser {
      * for display in the detail panel; sequences[i] holds only the row-sequence tags (used for deletion).
      */
     public void parse(AbstractMT mt) {
-        entries.clear();
+        lineItems.clear();
         columnDefs.clear();
         knownColKeys.clear();
 
         SwiftTagListBlock b4 = mt.getSwiftMessage().getBlock4();
         if (b4 == null || b4.getTags().isEmpty()) return;
 
-        if (rowSeqName == null) {
-            parseFlatMode(b4);
+        names  = SequenceNames.forMessage(mt);
+        tagSeq = names.designatorsByTag(b4);
+
+
+        if (WHOLE_MESSAGE.equals(rowSeqName)) {
+            parseWholeMessage(b4);
         } else if ("61".equals(rowSeqName)) {
             parse61Mode(b4);
         } else if ("TRANS".equals(rowSeqName) || "CAOPTN".equals(rowSeqName)
@@ -78,9 +88,9 @@ public class MtParser {
             for (Tag t : b4.getTags()) processTag(t, state);
             // Truncated message: commit any row sequence that was never closed by :16S:
             if (state.tranData != null) {
-                entries.add(new Entry(state.tranData,
+                lineItems.add(new LineItem(state.tranData,
                         new SwiftTagListBlock(state.tranTags),
-                        new SwiftTagListBlock(buildParentTags(state))));
+                        new SwiftTagListBlock(buildParentTags(state)), names));
             }
         }
     }
@@ -106,13 +116,13 @@ public class MtParser {
                 rowCounts   = new LinkedHashMap<>();
                 currentTags = new ArrayList<>();
                 currentRow.put(SEQ_KEY, "61 (" + rowNum + ")");
-                registerTag("", t, currentRow, rowCounts);
+                registerTag(t, currentRow, rowCounts);
                 currentTags.add(t);
             } else if (currentRow != null) {
-                registerTag("", t, currentRow, rowCounts);
+                registerTag(t, currentRow, rowCounts);
                 currentTags.add(t);
             } else {
-                registerTag("", t, headerData, headerCounts);
+                registerTag(t, headerData, headerCounts);
                 headerTags.add(t);
             }
         }
@@ -124,11 +134,11 @@ public class MtParser {
     }
 
     private void commit61Row(Map<String, String> row, List<Tag> rowTags, List<Tag> headerTags) {
-        entries.add(new Entry(row, new SwiftTagListBlock(rowTags), new SwiftTagListBlock(new ArrayList<>(headerTags))));
+        lineItems.add(new LineItem(row, new SwiftTagListBlock(rowTags), new SwiftTagListBlock(new ArrayList<>(headerTags)), names));
     }
 
     /**
-     * Wrapper-less row mode (MT 537: TRANS, MT 564: CAOPTN, MT 530: REQD, MT 567: STAT,
+     * Multiple-line-item mode, mostly statements. Wrapper-less row mode (MT 537: TRANS, MT 564: CAOPTN, MT 530: REQD, MT 567: STAT,
      * MT 569: SECDET/VALDET/TRANSDET depending on message content): each
      * :16R:{rowSeqName}...:16S:{rowSeqName} block is one row. Unlike
      * MT 535/536 there is no SUBSAFE/FIN wrapper around the row sequence, so the row is
@@ -140,93 +150,85 @@ public class MtParser {
      * SETPRTY, STAT, REAS, SECMOVE, CASHMOVE...).
      */
     private void parseTransMode(SwiftTagListBlock b4) {
-        List<Tag>             headerTags     = new ArrayList<>();
-        Map<String, String>   headerData     = new LinkedHashMap<>();
-        Map<String, Integer>  headerCounts   = new LinkedHashMap<>();
-        Deque<String>         headerSeqStack = new ArrayDeque<>();
-
-        Map<String, String>   currentRow   = null;
-        List<Tag>             currentTags  = null;
-        Map<String, Integer>  rowCounts    = null;
-        Deque<String>         rowSeqStack  = new ArrayDeque<>();
-        int rowDepth = 0;
-        int rowNum   = 0;
-
+        TransState s = new TransState();
         for (Tag t : b4.getTags()) {
-            String name = t.getName() != null ? t.getName() : "";
-            if (currentRow == null) {
-                if ("16R".equals(name) && rowSeqName.equals(nvl(t.getValue()))) {
-                    rowNum++;
-                    currentRow  = new LinkedHashMap<>(headerData);
-                    rowCounts   = new LinkedHashMap<>();
-                    currentTags = new ArrayList<>();
-                    currentRow.put(SEQ_KEY, rowSeqName + " (" + rowNum + ")");
-                    rowSeqStack.clear();
-                    rowDepth = 1;
-                    currentTags.add(t);
-                } else if ("16R".equals(name)) {
-                    headerSeqStack.push(nvl(t.getValue()));
-                    headerTags.add(t);
-                } else if ("16S".equals(name)) {
-                    if (!headerSeqStack.isEmpty()) headerSeqStack.pop();
-                    headerTags.add(t);
-                } else {
-                    String seq = headerSeqStack.isEmpty() ? "" : headerSeqStack.peek();
-                    registerTag(seq, t, headerData, headerCounts);
-                    headerTags.add(t);
-                }
-            } else {
-                currentTags.add(t);
-                if ("16R".equals(name)) {
-                    rowDepth++;
-                    rowSeqStack.push(nvl(t.getValue()));
-                } else if ("16S".equals(name)) {
-                    rowDepth--;
-                    if (!rowSeqStack.isEmpty()) rowSeqStack.pop();
-                    if (rowDepth == 0) {
-                        entries.add(new Entry(currentRow, new SwiftTagListBlock(currentTags),
-                                new SwiftTagListBlock(new ArrayList<>(headerTags))));
-                        currentRow = null;
-                        currentTags = null;
-                        rowCounts = null;
-                    }
-                } else {
-                    String seq = rowSeqStack.isEmpty() ? "" : rowSeqStack.peek();
-                    registerTag(seq, t, currentRow, rowCounts);
-                }
-            }
+            if (s.currentRow == null) onHeaderTag(t, s);
+            else onRowTag(t, s);
         }
 
         // No row sequence occurred at all (e.g. an MT 564 notification with no CAOPTN block):
         // show the whole message as a single row instead of an empty table.
-        if (rowNum == 0 && !headerData.isEmpty()) {
-            headerData.put(SEQ_KEY, "MSG (1)");
-            entries.add(new Entry(headerData, new SwiftTagListBlock(new ArrayList<>(headerTags)),
-                    new SwiftTagListBlock(new ArrayList<>())));
+        if (s.rowNum == 0 && !s.headerData.isEmpty()) {
+            s.headerData.put(SEQ_KEY, "MSG (1)");
+            lineItems.add(new LineItem(s.headerData, new SwiftTagListBlock(new ArrayList<>(s.headerTags)),
+                    new SwiftTagListBlock(new ArrayList<>()), names));
         }
     }
 
-    /** Flat mode: entire block4 becomes one row (used for message types with no inner repeat, e.g. MT 54x). */
-    private void parseFlatMode(SwiftTagListBlock b4) {
+    /** A tag before the next row sequence: part of the header, or the start of a row. */
+    private void onHeaderTag(Tag t, TransState s) {
+        if ("16R".equals(t.getName()) && rowSeqName.equals(nvl(t.getValue()))) {
+            s.rowNum++;
+            s.currentRow  = new LinkedHashMap<>(s.headerData);
+            s.rowCounts   = new LinkedHashMap<>();
+            s.currentTags = new ArrayList<>();
+            s.currentRow.put(SEQ_KEY, rowSeqName + " (" + s.rowNum + ")");
+            s.rowDepth = 1;
+            s.currentTags.add(t);
+            return;
+        }
+        if (!isBoundary(t)) registerTag(t, s.headerData, s.headerCounts);
+        s.headerTags.add(t);
+    }
+
+    /** A tag inside a row sequence; the row ends when its 16S closes the outermost 16R. */
+    private void onRowTag(Tag t, TransState s) {
+        s.currentTags.add(t);
+        if ("16R".equals(t.getName())) {
+            s.rowDepth++;
+        } else if ("16S".equals(t.getName())) {
+            s.rowDepth--;
+            if (s.rowDepth == 0) finishRow(s);
+        } else {
+            registerTag(t, s.currentRow, s.rowCounts);
+        }
+    }
+
+    private void finishRow(TransState s) {
+        lineItems.add(new LineItem(s.currentRow, new SwiftTagListBlock(s.currentTags),
+                new SwiftTagListBlock(new ArrayList<>(s.headerTags)), names));
+        s.currentRow  = null;
+        s.currentTags = null;
+        s.rowCounts   = null;
+    }
+
+    private static boolean isBoundary(Tag t) {
+        return "16R".equals(t.getName()) || "16S".equals(t.getName());
+    }
+
+    /** Mutable state of {@link #parseTransMode}: the header collected so far and the row being read. */
+    private static final class TransState {
+        final List<Tag>            headerTags   = new ArrayList<>();
+        final Map<String, String>  headerData   = new LinkedHashMap<>();
+        final Map<String, Integer> headerCounts = new LinkedHashMap<>();
+        Map<String, String>  currentRow  = null;
+        List<Tag>            currentTags = null;
+        Map<String, Integer> rowCounts   = null;
+        int rowDepth = 0;
+        int rowNum   = 0;
+    }
+
+    /** Whole-message mode: the entire block4 becomes one row (e.g. MT 540-548 settlement instructions). */
+    private void parseWholeMessage(SwiftTagListBlock b4) {
         Map<String, String>  row       = new LinkedHashMap<>();
         Map<String, Integer> occCounts = new LinkedHashMap<>();
-        Deque<String>        seqStack  = new ArrayDeque<>();
-
         for (Tag t : b4.getTags()) {
-            String name = t.getName() != null ? t.getName() : "";
-            if ("16R".equals(name)) {
-                seqStack.push(nvl(t.getValue()));
-            } else if ("16S".equals(name)) {
-                if (!seqStack.isEmpty()) seqStack.pop();
-            } else {
-                String seq = seqStack.isEmpty() ? "" : seqStack.peek();
-                registerTag(seq, t, row, occCounts);
-            }
+            if (!isBoundary(t)) registerTag(t, row, occCounts);
         }
 
         if (!row.isEmpty()) {
             row.put(SEQ_KEY, "MSG (1)");
-            entries.add(new Entry(row, b4, new SwiftTagListBlock(new ArrayList<>())));
+            lineItems.add(new LineItem(row, b4, new SwiftTagListBlock(new ArrayList<>()), names));
         }
     }
 
@@ -256,9 +258,8 @@ public class MtParser {
         if (cnt == null) return;
         cnt.merge(seg, 1, Integer::sum);
         int idx = cnt.get(seg);
-        String label = seqLabel(seg) + " (" + idx + ")";
+        String label = seg + " (" + idx + ")";
 
-        state.seqLabelStack.push(seqLabel(seg));
         state.segStack.push(seg);
         state.cntStack.push(new LinkedHashMap<>());
 
@@ -336,7 +337,6 @@ public class MtParser {
         collectAncestorClose(t, state, seg, curDep);
 
         if (!state.segStack.isEmpty())    state.segStack.pop();
-        if (!state.seqLabelStack.isEmpty()) state.seqLabelStack.pop();
         if (state.cntStack.size() > 1)    state.cntStack.pop();
     }
 
@@ -344,7 +344,7 @@ public class MtParser {
         if (!rowSeqName.equals(seg) || state.tranDepth != curDep || state.tranData == null) return;
 
         List<Tag> parentTags = buildParentTags(state);
-        entries.add(new Entry(state.tranData, new SwiftTagListBlock(state.tranTags), new SwiftTagListBlock(parentTags)));
+        lineItems.add(new LineItem(state.tranData, new SwiftTagListBlock(state.tranTags), new SwiftTagListBlock(parentTags), names));
 
         state.tranData = null;
         state.tranTags = null;
@@ -403,24 +403,23 @@ public class MtParser {
     // -----------------------------------------------------------------------
 
     private void processDataTag(Tag t, ParseState state) {
-        String seg = state.segStack.isEmpty() ? "" : state.segStack.peek();
-        collectAncestorData(t, state, seg);
+        collectAncestorData(t, state);
         if (state.tranData != null) {
-            registerTag(seg, t, state.tranData, state.tranOccCounts);
+            registerTag(t, state.tranData, state.tranOccCounts);
             state.tranTags.add(t);
         } else if (state.finContextData != null) {
-            registerTag(seg, t, state.finContextData, state.finOccCounts);
+            registerTag(t, state.finContextData, state.finOccCounts);
             if (state.finLevelTags != null && !state.finLevelFrozen) state.finLevelTags.add(t);
         }
     }
 
-    private void collectAncestorData(Tag t, ParseState state, String seg) {
+    private void collectAncestorData(Tag t, ParseState state) {
         if (state.genlCollectDepth > 0) {
             state.genlTags.add(t);
-            registerTag("GENL", t, state.genlData, state.genlOccCounts);
+            registerTag(t, state.genlData, state.genlOccCounts);
         } else if (isSubSafeOuterContext(state)) {
             state.subSafeOuterTags.add(t);
-            registerTag(seg, t, state.subSafeData, state.subSafeOccCounts);
+            registerTag(t, state.subSafeData, state.subSafeOccCounts);
         }
     }
 
@@ -437,7 +436,6 @@ public class MtParser {
 
     private static class ParseState {
         final Deque<String>              segStack      = new ArrayDeque<>();
-        final Deque<String>              seqLabelStack = new ArrayDeque<>();
         final Deque<Map<String, Integer>> cntStack     = new ArrayDeque<>();
 
         // FIN context (for table column data)
@@ -473,9 +471,10 @@ public class MtParser {
         }
     }
 
-    private void registerTag(String seqLabel, Tag t,
+    private void registerTag(Tag t,
                              Map<String, String> rowDataMap, Map<String, Integer> occCounts) {
         if (t == null) return;
+        String seqLabel  = tagSeq.getOrDefault(t, "");
         String qualifier = lookups.extractQualifier(t);
         String tagName   = t.getName() != null ? t.getName() : "";
         String baseKey   = seqLabel + "\t" + tagName + "\t" + qualifier;
@@ -484,8 +483,8 @@ public class MtParser {
         String key = baseKey + "\t" + n;
 
         if (knownColKeys.add(key)) {
-            String label = seqLabel.trim() + " / " + tagName.trim()
-                    + (qualifier.isEmpty() ? "" : " / " + qualifier.trim())
+            String label = (seqLabel.isEmpty() ? "" : seqLabel.trim() + " ") + tagName.trim()
+                    + (qualifier.isEmpty() ? "" : ":" + qualifier.trim())
                     + (n > 1 ? " (" + n + ")" : "");
             columnDefs.add(new ColumnDef(seqLabel, tagName, qualifier, n, label));
         }
@@ -493,6 +492,5 @@ public class MtParser {
         rowDataMap.put(key, lookups.valueWithoutQualifier(t));
     }
 
-    private String seqLabel(String seg) { return lookups.seqLabel(seg); }
     private static String nvl(String s)        { return s != null ? s.trim() : ""; }
 }

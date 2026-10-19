@@ -23,11 +23,6 @@ public final class Lookups {
     /** All tags are visible by default. */
     public static final boolean DEFAULT_VISIBLE = true;
 
-    /** Returns the qualifier name directly as the sequence label (no mapping). */
-    public String seqLabel(String childQualifier) {
-        return childQualifier;
-    }
-
     /**
      * Extracts the qualifier of a tag (component "Qualifier" or "Identification Type").
      * Also used by the parser to populate the qualifier column.
@@ -122,11 +117,15 @@ public final class Lookups {
         return null;
     }
 
-    /** Tries the three canonical qualifier prefix patterns and returns the stripped string. */
+    /**
+     * Tries the three canonical qualifier prefix patterns and returns the stripped string:
+     * {@code :QUAL//value}, {@code :QUAL/DSS/value} (the data source scheme stays part of the value)
+     * and {@code QUAL value}.
+     */
     private static String stripQualifierPrefix(String raw, String q) {
         String s = raw.replaceFirst("^:\\s*" + q + "//", "");
         if (s.length() < raw.length()) return s;
-        s = raw.replaceFirst("^:\\s*" + q + "/[^/]*/", "");
+        s = raw.replaceFirst("^:\\s*" + q + "/(?!/)", "");
         if (s.length() < raw.length()) return s;
         s = raw.replaceFirst("^" + q + "[ \t]+", "");
         if (s.length() < raw.length()) return s;

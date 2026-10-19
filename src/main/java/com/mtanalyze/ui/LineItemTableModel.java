@@ -15,7 +15,7 @@
  */
 package com.mtanalyze.ui;
 
-import com.mtanalyze.model.Entry;
+import com.mtanalyze.model.LineItem;
 
 import javax.swing.table.AbstractTableModel;
 import java.util.List;
@@ -24,13 +24,13 @@ import java.util.List;
  * Live-view {@link AbstractTableModel} backed by the panel's entry list.
  * Reads directly from the list — no data copy.
  */
-final class EntryTableModel extends AbstractTableModel {
+final class LineItemTableModel extends AbstractTableModel {
 
-    private final transient List<Entry> allEntries;
+    private final transient List<LineItem> allLineItems;
     private transient List<ColumnDef>   visibleCols = List.of();
 
-    EntryTableModel(List<Entry> allEntries) {
-        this.allEntries = allEntries;
+    LineItemTableModel(List<LineItem> allLineItems) {
+        this.allLineItems = allLineItems;
     }
 
     /** Replaces the visible column set, then fires fireTableStructureChanged(). */
@@ -39,17 +39,12 @@ final class EntryTableModel extends AbstractTableModel {
         fireTableStructureChanged();
     }
 
-    /** Must be called after the row has already been removed from the backing list. */
-    void rowDeleted(int modelRow) {
-        fireTableRowsDeleted(modelRow, modelRow);
-    }
-
-    @Override public int     getRowCount()               { return allEntries.size(); }
+    @Override public int     getRowCount()               { return allLineItems.size(); }
     @Override public int     getColumnCount()            { return visibleCols.size(); }
     @Override public String  getColumnName(int c)        { return visibleCols.get(c).label; }
     @Override
     public Object getValueAt(int r, int c) {
-        if (r < 0 || c < 0 || c >= visibleCols.size() || r >= allEntries.size()) return "";
-        return allEntries.get(r).getValue(visibleCols.get(c).key);
+        if (r < 0 || c < 0 || c >= visibleCols.size() || r >= allLineItems.size()) return "";
+        return allLineItems.get(r).getValue(visibleCols.get(c).key);
     }
 }

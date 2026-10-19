@@ -15,8 +15,6 @@
  */
 package com.mtanalyze.ui;
 
-import com.mtanalyze.parser.MtFileIO;
-
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -26,14 +24,11 @@ import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
-import java.util.List;
-import java.util.function.BiFunction;
-import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
 /**
- * Modal dialog for pasting and parsing raw SWIFT MT text.
- * Handles plain-text and name-value CSV content, and EBCDIC encoding correction.
+ * Modal dialog for pasting RJE text ({@code $}-separated complete messages) or a bare Block 4,
+ * with optional EBCDIC encoding correction.
  */
 public final class AppendTextDialog {
 
@@ -42,18 +37,13 @@ public final class AppendTextDialog {
     /**
      * Shows the dialog and blocks until the user closes it.
      *
-     * @param owner        parent frame for the modal dialog
-     * @param promptMtType called when the MT type cannot be auto-detected; returns the user choice or null
-     * @param onParseText  called with (strippedText, mtTypeOverride) for plain-text content; returns count parsed
-     * @param onParseCsv   called with CSV chunks for name-value content; returns count parsed
+     * @param owner   parent frame for the modal dialog
+     * @param onParse called with the pasted text; returns the count parsed (&gt;0), -1 if only
+     *                errors occurred (notifications shown) or 0 if nothing was found
      */
-    public static void show(
-            Frame owner,
-            Supplier<String> promptMtType,
-            BiFunction<String, String, Integer> onParseText,
-            ToIntFunction<List<String>> onParseCsv) {
+    public static void show(Frame owner, ToIntFunction<String> onParse) {
 
-        JDialog dialog = new JDialog(owner, "Paste MT Snippet", true);
+        JDialog dialog = new JDialog(owner, "Paste RJE or Block 4", true);
         dialog.setLayout(new BorderLayout(8, 8));
 
         JTextArea textArea = new JTextArea(20, 60);
@@ -96,14 +86,14 @@ public final class AppendTextDialog {
         });
 
         fixMainframeBtn.addActionListener(e -> {
-            textArea.setText(MtFileIO.fixMainframeEncoding(textArea.getText()));
+            textArea.setText(fixMainframeEncoding(textArea.getText()));
             textArea.setCaretPosition(0);
         });
 
         Runnable doParse = () -> {
             String raw = textArea.getText();
             if (raw.trim().isEmpty()) return;
-            int parsed = parseContent(raw, promptMtType, onParseText, onParseCsv);
+            int parsed = onParse.applyAsInt(raw);
             if (parsed != 0) dialog.dispose();  // >0 success, <0 error (notifications shown)
         };
 
@@ -143,18 +133,13 @@ public final class AppendTextDialog {
         dialog.setVisible(true);
     }
 
-    private static int parseContent(String raw, Supplier<String> promptMtType,
-            BiFunction<String, String, Integer> onParseText,
-            ToIntFunction<List<String>> onParseCsv) {
-        if (MtFileIO.isCsvSwiftContent(raw))
-            return onParseCsv.applyAsInt(MtFileIO.splitCsvIntoSwiftMessages(raw));
-        String text = MtFileIO.stripIndentation(raw);
-        String mtOverride = null;
-        if (!MtFileIO.isNameValueContent(text)) {
-            mtOverride = MtFileIO.tryDetectMtType(text);
-            if (mtOverride == null && MtFileIO.needsMtTypeOverride(text))
-                mtOverride = promptMtType.get();
-        }
-        return onParseText.apply(text, mtOverride);
+    /**
+     * Fixes the classic Mainframe EBCDIC CP273 (German) → CP1252 misconversion
+     * that affects SWIFT block delimiters: ä→{  ü→}
+     */
+    private static String fixMainframeEncoding(String text) {
+        return text.replace("00ä", "{").replace("00{", "{")
+                   .replace('ä', '{')
+                   .replace('ü', '}');
     }
 }

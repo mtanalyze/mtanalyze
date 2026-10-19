@@ -15,16 +15,13 @@
  */
 package com.mtanalyze.ui.view;
 
-import com.prowidesoftware.swift.model.SwiftTagListBlock;
 
-import com.mtanalyze.model.Entry;
-import com.mtanalyze.model.EntrySelectionListener;
+import com.mtanalyze.model.LineItem;
+import com.mtanalyze.model.LineItemListener;
 import com.mtanalyze.model.SwiftMessage;
-import com.mtanalyze.parser.MtParser;
-import com.mtanalyze.ui.MtEntryPanel;
+import com.mtanalyze.ui.LineItemPanel;
 import com.mtanalyze.parser.HintDictionary;
 import com.mtanalyze.profile.DataHelper;
-import com.mtanalyze.profile.SavedDetailFilters;
 import com.mtanalyze.ui.ColumnDef;
 import com.mtanalyze.ui.FilterSupport;
 import com.mtanalyze.ui.ToolbarIcons;
@@ -41,17 +38,14 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.prefs.Preferences;
 
-public class TagView extends RoundedPanel implements EntrySelectionListener {
+public class TagView extends RoundedPanel implements LineItemListener {
 
     // -----------------------------------------------------------------------
     // Host interface – callbacks to the surrounding application
     // -----------------------------------------------------------------------
     public interface Host {
-        boolean isPowerUser();
-        JMenuItem makeReferenceSearchItem(String value);
         JMenuItem makeCopyCellItem(JTable table, int viewRow, int viewCol);
         JMenuItem makeCopyTableItem(JTable table);
-        void showAddToDictionaryDialog(String qualifier, String value);
         void appendToEntryFilterByQualifier(String qualifier, String value);
     }
 
@@ -70,7 +64,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
     private static final String LABEL_COMPONENTS            = "Components";
     private static final String PREF_DETAIL_COL_VIS_TV      = "detail_col_vis_tv";
     private static final String PREF_DETAIL_COL_VIS_COMP    = "detail_col_vis_comp";
-    private static final String PREF_DETAIL_FILTER_PROFILES = "detail_filter_profiles";
 
 
     // -----------------------------------------------------------------------
@@ -91,25 +84,15 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
     private FinFilterRow                                   detailFinFilterRow;
     private transient WrapValueRenderer                    detailWrapRenderer;
 
-    // -----------------------------------------------------------------------
-    // Filter profiles
-    // -----------------------------------------------------------------------
-    private JComboBox<String>                                         detailFilterCombo;
-    private transient java.awt.event.ActionListener                   detailFilterComboListener;
-    private final transient SavedDetailFilters detailFilterCodec  = new SavedDetailFilters();
     private final transient DataHelper         dataHelper         = new DataHelper();
-
-    private final LinkedHashMap<String, SavedDetailFilters.Profile>   savedDetailFilters = new LinkedHashMap<>();
 
     // -----------------------------------------------------------------------
     // State
     // -----------------------------------------------------------------------
-    private transient Entry              currentEntry;
+    private transient LineItem              currentLineItem;
     private transient Consumer<Boolean>  onComponentsToggled;
     protected boolean                    showComponents;
     private boolean[]           detailColVisible;
-    private final Set<String>   detailHiddenTags = new LinkedHashSet<>();
-    private final Set<String>   detailHiddenSeqs = new LinkedHashSet<>();
 
     // -----------------------------------------------------------------------
     // Toolbar controls
@@ -130,7 +113,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
 
         setupTable();
         setupComponentsToggle();
-        buildFilterCombo();
 
         detailScrollPane = new JScrollPane();
         detailScrollPane.setViewportView(tranDetailTable);
@@ -153,16 +135,8 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
     public void setOnComponentsToggled(Consumer<Boolean> callback) { this.onComponentsToggled = callback; }
     public void setComponentsButtonSelected(boolean selected)      { btnComp.setSelected(selected); }
 
-    public void refresh(List<SwiftTagListBlock> displaySeqs, List<Map<String, String>> rowData,
-                        String seqKey, int modelRow, List<String[]> detailHeaders) {
-        dataHelper.refreshDetailTable(tranDetailModel, displaySeqs, rowData,
-                showComponents, seqKey, modelRow, detailHeaders);
-        updateFilterValues();
-        applyDetailFilters();
-    }
-
     public void clear() {
-        currentEntry = null;
+        currentLineItem = null;
         tranDetailModel.setRowCount(0);
     }
 
@@ -173,32 +147,31 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
         loadDetailColVisible();
         applyDetailColVisibility();
         setupDetailSorterAndRenderer();
-        if (currentEntry != null) refreshFromCurrentEntry();
+        if (currentLineItem != null) refreshFromCurrentLineItem();
         else applyDetailFilters();
     }
 
     // -----------------------------------------------------------------------
-    // EntrySelectionListener
+    // LineItemListener
     // -----------------------------------------------------------------------
 
     @Override
-    public void onSingleEntry(Entry entry, SwiftMessage message) {
-        currentEntry = entry;
-        refreshFromCurrentEntry();
+    public void onSingleLineItem(LineItem entry, SwiftMessage message) {
+        currentLineItem = entry;
+        refreshFromCurrentLineItem();
     }
 
-    @Override public void onMultipleEntries(List<Entry> entries) { clear(); }
+    @Override public void onMultipleLineItems(List<LineItem> entries) { clear(); }
     @Override public void onDeselect()                           { clear(); }
 
-    private void refreshFromCurrentEntry() {
-        refresh(
-            List.of(currentEntry.fullDisplaySequence()),
-            List.of(currentEntry.data()),
-            MtParser.SEQ_KEY, 0, buildHeaders(currentEntry)
-        );
+    private void refreshFromCurrentLineItem() {
+        dataHelper.refreshDetailTable(tranDetailModel, currentLineItem, showComponents,
+                buildHeaders(currentLineItem));
+        updateFilterValues();
+        applyDetailFilters();
     }
 
-    private static List<String[]> buildHeaders(Entry entry) {
+    private static List<String[]> buildHeaders(LineItem entry) {
         List<String[]> h = new ArrayList<>();
         String mt = entry.getValue(MT_COL_KEY);
         String fn = entry.getValue(FILE_COL_KEY);
@@ -232,7 +205,7 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
             Object seq  = tranDetailModel.getValueAt(r, 0);
             Object tag  = tranDetailModel.getValueAt(r, 1);
             Object qual = tranDetailModel.getValueAt(r, 2);
-            if (cd.seqLabel.equals(seq) && cd.tagName.equals(tag)
+            if (cd.seqLabel.equals(baseSequence(seq)) && cd.tagName.equals(tag)
                     && cd.qualifier.equals(qual != null ? qual.toString() : "")
                     && ++matchCount == targetOcc) { targetModelRow = r; break; }
         }
@@ -242,6 +215,13 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
         tranDetailTable.setRowSelectionInterval(viewRow, viewRow);
         tranDetailTable.scrollRectToVisible(tranDetailTable.getCellRect(viewRow, 0, true));
         tranDetailTable.requestFocusInWindow();
+    }
+
+    /** The sequence label without its occurrence suffix: {@code E1.2} gives {@code E1}. */
+    private static String baseSequence(Object label) {
+        String s = label != null ? label.toString() : "";
+        int dot = s.indexOf('.');
+        return dot > 0 ? s.substring(0, dot) : s;
     }
 
     // -----------------------------------------------------------------------
@@ -273,23 +253,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
         btnComp = new ToolWindowButton(LABEL_COMPONENTS, ToolbarIcons.splitValues());
         btnComp.addActionListener(e -> {
             if (onComponentsToggled != null) onComponentsToggled.accept(btnComp.isSelected());
-        });
-    }
-
-    private void buildFilterCombo() {
-        savedDetailFilters.putAll(
-            detailFilterCodec.deserialize(prefs.get(PREF_DETAIL_FILTER_PROFILES, "")));
-        detailFilterCombo = new JComboBox<>();
-        detailFilterCombo.addItem("");
-        savedDetailFilters.keySet().forEach(detailFilterCombo::addItem);
-        detailFilterCombo.setPreferredSize(new Dimension(150, 24));
-        detailFilterCombo.setMaximumSize(new Dimension(150, 24));
-        detailFilterCombo.setToolTipText("Load a saved detail fields filter (right-click to delete)");
-        detailFilterComboListener = e -> onDetailFilterComboSelected();
-        detailFilterCombo.addActionListener(detailFilterComboListener);
-        detailFilterCombo.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mousePressed (java.awt.event.MouseEvent e) { maybeShowDetailFilterComboPopup(e); }
-            @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybeShowDetailFilterComboPopup(e); }
         });
     }
 
@@ -325,7 +288,7 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
         tranDetailTable.getColumnModel().getColumn(last).setCellRenderer(detailWrapRenderer);
 
         tranDetailTable.getColumnModel().addColumnModelListener(
-            MtEntryPanel.columnMarginListener(this::repackDetailRows));
+            LineItemPanel.columnMarginListener(this::repackDetailRows));
         if (detailColumnFilterRow != null) rebuildDetailFilterRows();
     }
 
@@ -385,7 +348,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
 
     private JPopupMenu buildDetailContextMenu(JTable table, int modelRow, int viewRow, int viewCol) {
         JPopupMenu popup = new JPopupMenu();
-        boolean powerUser    = host.isPowerUser();
         int valueCol         = findColumnIndexByName(table, COL_VALUE);
         int qualifierCol     = findColumnIndexByName(table, COL_QUALIFIER);
         String  refValue     = getDetailCellStringByModelColumn(table, modelRow, valueCol);
@@ -395,15 +357,9 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
         popup.add(host.makeCopyCellItem(table, viewRow, viewCol));
         popup.add(host.makeCopyTableItem(table));
 
-        if (!refValue.isEmpty() && (powerUser || hasQualifier)) {
+        if (!refValue.isEmpty() && hasQualifier) {
             popup.addSeparator();
-            if (powerUser)    popup.add(host.makeReferenceSearchItem(refValue));
-            if (hasQualifier) popup.add(makeDetailAppendToFilterItem(qualifier, refValue));
-        }
-
-        if (powerUser) {
-            popup.addSeparator();
-            popup.add(makeAddToDictItem(table, viewRow));
+            popup.add(makeDetailAppendToFilterItem(qualifier, refValue));
         }
 
         return popup;
@@ -415,19 +371,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
         String label = filterValue.length() > 25 ? filterValue.substring(0, 22) + "…" : filterValue;
         JMenuItem item = new JMenuItem("Add to Quick Filter: " + label, ToolbarIcons.menuFilterAdd());
         item.addActionListener(ae -> host.appendToEntryFilterByQualifier(qualifier, filterValue));
-        return item;
-    }
-
-    private JMenuItem makeAddToDictItem(JTable table, int viewRow) {
-        JMenuItem item = new JMenuItem("Add to Dictionary...", ToolbarIcons.menuAddDict());
-        item.addActionListener(e -> {
-            int modelRow     = table.convertRowIndexToModel(viewRow);
-            int qualifierCol = findColumnIndexByName(table, COL_QUALIFIER);
-            int valueCol     = findColumnIndexByName(table, COL_VALUE);
-            String qual      = getDetailCellStringByModelColumn(table, modelRow, qualifierCol);
-            String value     = getDetailCellStringByModelColumn(table, modelRow, valueCol);
-            host.showAddToDictionaryDialog(qual, value);
-        });
         return item;
     }
 
@@ -472,8 +415,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
     private void applyDetailFilters() {
         if (detailRowSorter == null) return;
         List<RowFilter<DefaultTableModel, Integer>> filters = new ArrayList<>();
-        buildTagFilter(filters);
-        buildSeqFilter(filters);
         buildDetailDropFilter(filters);
         buildDetailQuickFilter(filters);
         applyDetailRowFilter(filters);
@@ -500,28 +441,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
             @Override
             public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
                 return FilterSupport.passesQuickFilter(e, quickFilters);
-            }
-        });
-    }
-
-    private void buildTagFilter(List<RowFilter<DefaultTableModel, Integer>> filters) {
-        if (detailHiddenTags.isEmpty()) return;
-        filters.add(new RowFilter<>() {
-            @Override
-            public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
-                Object tag = e.getValue(1);
-                return tag == null || !detailHiddenTags.contains(tag.toString());
-            }
-        });
-    }
-
-    private void buildSeqFilter(List<RowFilter<DefaultTableModel, Integer>> filters) {
-        if (detailHiddenSeqs.isEmpty()) return;
-        filters.add(new RowFilter<>() {
-            @Override
-            public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
-                Object seq = e.getValue(0);
-                return seq == null || !detailHiddenSeqs.contains(seq.toString());
             }
         });
     }
@@ -579,39 +498,6 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
     }
 
     // -----------------------------------------------------------------------
-    // Filter profiles
-    // -----------------------------------------------------------------------
-    private void maybeShowDetailFilterComboPopup(java.awt.event.MouseEvent e) {
-        FilterSupport.showComboDeletePopup(e, detailFilterCombo, this::deleteDetailFilterProfile);
-    }
-
-    private void deleteDetailFilterProfile(String name) {
-        savedDetailFilters.remove(name);
-        prefs.put(PREF_DETAIL_FILTER_PROFILES, detailFilterCodec.serialize(savedDetailFilters));
-        refreshDetailFilterCombo();
-    }
-
-    private void onDetailFilterComboSelected() {
-        String name = (String) detailFilterCombo.getSelectedItem();
-        if (name == null || name.isEmpty()) return;
-        SavedDetailFilters.Profile profile = savedDetailFilters.get(name);
-        if (profile == null) return;
-        detailHiddenSeqs.clear();
-        detailHiddenSeqs.addAll(profile.hiddenSeqs());
-        detailHiddenTags.clear();
-        detailHiddenTags.addAll(profile.hiddenTags());
-        applyDetailFilters();
-    }
-
-    private void refreshDetailFilterCombo() {
-        detailFilterCombo.removeActionListener(detailFilterComboListener);
-        detailFilterCombo.removeAllItems();
-        detailFilterCombo.addItem("");
-        savedDetailFilters.keySet().forEach(detailFilterCombo::addItem);
-        detailFilterCombo.addActionListener(detailFilterComboListener);
-    }
-
-    // -----------------------------------------------------------------------
     // Cell renderers
     // -----------------------------------------------------------------------
 
@@ -645,12 +531,12 @@ public class TagView extends RoundedPanel implements EntrySelectionListener {
                 area.setBackground(alt != null && row % 2 != 0 ? alt : table.getBackground());
                 area.setForeground(table.getForeground());
             }
-            area.setToolTipText(MtEntryPanel.HighlightCellRenderer.resolveValueTooltip(table, text, row, dict));
+            area.setToolTipText(LineItemPanel.HighlightCellRenderer.resolveValueTooltip(table, text, row, dict));
             return area;
         }
     }
 
-    private class DictionaryTooltipRenderer extends MtEntryPanel.HighlightCellRenderer {
+    private class DictionaryTooltipRenderer extends LineItemPanel.HighlightCellRenderer {
 
         DictionaryTooltipRenderer() {
             super(() -> "");
