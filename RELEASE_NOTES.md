@@ -31,13 +31,6 @@ MT Analyze is now a focused **viewer**: it projects SWIFT messages onto a table 
 - The Settings dialog is a single page: appearance (dark / light), Max. entries and the BIC defaults for a pasted Block 4.
 - The table has no Type column and no section headers over the table and the detail panel; the close buttons of the panels are gone.
 
-**Removed**
-- Import of other formats (CSV, Name-Value, log files, plain text, Mainframe CSV) and Import Directory.
-- Excel, CSV and MT export, Save, Export Message and Delete Row, so MT Analyze never changes your data.
-- Validate SWIFT File, Attach Block 5, Generate MT 54x Settlement Confirmation, Reference Search and the AND/OR filter mode.
-- Saved detail filters, the User Dictionary, Add to Dictionary and the Power User mode.
-- Apache POI and its dependencies; the themes IntelliJ and Darcula (Light and Dark remain).
-
 ---
 
 # Older Releases
