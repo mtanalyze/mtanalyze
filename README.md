@@ -55,6 +55,12 @@ RJE (Remote Job Entry) is the plain text file format SWIFT interfaces use to imp
 -}$
 ```
 
+### What is Block 4?
+
+Block 4 is the text block of a message, `{4:` ... `-}`, and holds its business content: one field per line (`:tag:content`), grouped into sequences by `:16R:` / `:16S:`. The other blocks are the FIN envelope (routing, priority, checksum). Message specifications therefore show only Block 4. For the securities messages, ISO 15022 defines the syntax and semantics of this content: field formats, qualifiers, data source schemes and sequence structure. The envelope is defined by SWIFT's FIN documentation, not by ISO 15022. The MT 940 and 950 cash statements are not ISO 15022 messages but use the same Block 4 layout with plain tags. The message definitions are published in the SWIFT [Standards MT publications](https://www2.swift.com/knowledgecentre/products/Standards%20MT/publications), for example the [Standards Release 2025 publication](https://www2.swift.com/knowledgecentre/publications/us5u_20250718/2.0).
+
+### Loading files
+
 MT Analyze reads **RJE files**: complete SWIFT messages separated by `$`. Each repeating line item sequence of a statement (for example one `TRAN` of an MT 536) becomes one row of the table. Messages without such a sequence, such as settlement instructions and confirmations, are shown as a single row.
 
 | Action                 | How                                                                                                                                          |
