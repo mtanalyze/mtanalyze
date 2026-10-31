@@ -65,7 +65,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
     private final JButton        nextBtn;
     private final List<Object>   matchTags   = new ArrayList<>();
     private final List<Integer>  matchStarts = new ArrayList<>();
-    private Object gotoTag;
+    private transient Object gotoTag;
     private int currentMatch = -1;
 
     public SourcePanel() {

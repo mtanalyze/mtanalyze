@@ -431,7 +431,7 @@ public class LineItemPanel extends JPanel {
                 Desktop.getDesktop().browse(new URI(
                     "https://www.iso20022.org/15022/uhb/finmt" + mtNum.toLowerCase() + ".htm"));
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(LineItemPanel.this,
+                JOptionPane.showMessageDialog(this,
                     "Browser could not be opened:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
             }
@@ -747,7 +747,6 @@ public class LineItemPanel extends JPanel {
     public JTable                    getTable()                              { return lineItemTable; }
     public JTextField                getSearchField()                        { return finSearchField; }
     public List<SwiftMessage>        getLoadedMessages()                    { return model.getLoadedMessages(); }
-    public List<ColumnDef>           getColumnDefs()                        { return model.getColumnDefs(); }
     public SwiftMessage              getMessageForRow(int r)                { return model.getMessageForRow(r); }
     public com.mtanalyze.model.LineItem getLineItemForRow(int r)                 { return model.getLineItemForRow(r); }
     public String                    getRowValue(int r, String key)         { return model.getRowValue(r, key); }
