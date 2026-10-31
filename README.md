@@ -2,9 +2,12 @@
 **The fast way through a stack of SWIFT MT messages.**
 
 [![Release Build](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml/badge.svg)](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/com.mtanalyze/mtanalyze)](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=mtanalyze_mtanalyze2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=mtanalyze_mtanalyze2)
 
 An open-source desktop tool for analyzing SWIFT MT statements. Load RJE files into one table of line items and see the ISO 15022 meaning of every field.
+
+![MT Analyze screenshot](doc/images/gui.gif)
 
 ## Features
 
@@ -115,14 +118,14 @@ The report is written to `target/dependency-check-report.html`.
 
 ## Use it from Maven Central
 
-MT Analyze is published on [Maven Central](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze) — every release is GPG-signed and passes Sonatype's Central Publisher validation before it goes live, so you can pull the jar straight from Central instead of trusting a random download link.
+MT Analyze is published on [Maven Central](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze) — GPG-signed and validated by Sonatype's Central Publisher, so you can pull the jar straight from Central instead of trusting a random download link. The jar is also available from [Releases](https://github.com/mtanalyze/mtanalyze/releases).
 
 ```bash
 mvn org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy \
-  -Dartifact=com.mtanalyze:mtanalyze:1.1.1:jar:all \
+  -Dartifact=com.mtanalyze:mtanalyze:1.2.0:jar:all \
   -DoutputDirectory=.
 
-java -jar mtanalyze-1.1.1-all.jar
+java -jar mtanalyze-1.2.0-all.jar
 ```
 ---
 
