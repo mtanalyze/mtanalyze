@@ -4,7 +4,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/com.mtanalyze/mtanalyze)](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=mtanalyze_mtanalyze2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=mtanalyze_mtanalyze2)
 
-An open-source desktop tool for analyzing SWIFT MT statements. Load RJE files into one table of line items and see the ISO 15022 meaning of every field.
+An open-source desktop tool for viewing SWIFT MT files. Load RJE files into one table of line items and see the ISO 15022 meaning of every field.
 
 ![MT Analyze screenshot](doc/images/gui.png)
 
@@ -43,12 +43,24 @@ Get-FileHash MT-Analyze-<version>.jar -Algorithm SHA256
 
 ## Working with Files
 
+### What is an RJE file?
+
+RJE (Remote Job Entry) is the plain text file format SWIFT interfaces use to import and export FIN messages in bulk, for example a daily batch of statements from a custodian. A file holds one or more complete messages, separated by `$`. Each message consists of the usual blocks: `{1:...}` basic header (sender BIC), `{2:...}` application header (message type, receiver), optional `{3:...}` user header, `{4:` ... `-}` text block with the fields, and optional `{5:...}` trailer.
+
+```
+{1:F01BANKDEFFAXXX0000000000}{2:I536BANKCHZZXXXXN}{4:
+:16R:GENL
+:20C::SEME//REF123
+...
+-}$
+```
+
 MT Analyze reads **RJE files**: complete SWIFT messages separated by `$`. Each repeating line item sequence of a statement (for example one `TRAN` of an MT 536) becomes one row of the table. Messages without such a sequence, such as settlement instructions and confirmations, are shown as a single row.
 
-| Action                 | How                                                                          |
-|------------------------|------------------------------------------------------------------------------|
-| Load into a new tab    | **File > Open...**                                                           |
-| Add to the current tab | Right-click > **Append...**, or drag RJE files onto the table (the tab is renamed after the file) |
+| Action                 | How                                                                                                                                          |
+|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| Load into a new tab    | **File > Open...**                                                                                                                           |
+| Add to the current tab | Right-click > **Append...**, or drag RJE files onto the table (the tab is renamed after the file)                                            |
 | Add pasted text        | **Ctrl+V** or right-click > **Paste** (RJE text or a bare Block 4; you confirm the message type and the BICs, which default to the Settings) |
 
 ### Reading the table
