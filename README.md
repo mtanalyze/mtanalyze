@@ -7,7 +7,7 @@
 
 An open-source desktop tool for analyzing SWIFT MT statements. Load RJE files into one table of line items and see the ISO 15022 meaning of every field.
 
-![MT Analyze screenshot](doc/images/gui.gif)
+![MT Analyze screenshot](doc/images/gui.png)
 
 ## Features
 
