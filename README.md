@@ -2,7 +2,7 @@
 **The fast way through a stack of SWIFT MT messages.**
 
 [![Release Build](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml/badge.svg)](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml)
-[![Quality gate](https://sonarcloud.io/api/project_badges/quality_gate?project=mtanalyze_mtanalyze2)](https://sonarcloud.io/summary/new_code?id=mtanalyze_mtanalyze2)
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=mtanalyze_mtanalyze2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=mtanalyze_mtanalyze2)
 
 An open-source desktop tool for analyzing SWIFT MT statements. Load RJE files into one table of line items and see the ISO 15022 meaning of every field.
 

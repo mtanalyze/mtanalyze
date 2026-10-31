@@ -6,12 +6,20 @@
 
     <groupId>com.mtanalyze</groupId>
     <artifactId>mtanalyze</artifactId>
-    <version>1.2.0-SNAPSHOT</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
 
     <name>MT Analyze</name>
     <description>Desktop application for analyzing SWIFT MT financial messages.</description>
     <url>https://www.mtanalyze.com</url>
+
+    <developers>
+        <developer>
+            <id>rschwarz</id>
+            <name>Ralf Schwarz</name>
+            <email>r.schwarz@centerscout.com</email>
+        </developer>
+    </developers>
 
     <scm>
         <connection>scm:git:git://github.com/mtanalyze/mtanalyze.git</connection>
