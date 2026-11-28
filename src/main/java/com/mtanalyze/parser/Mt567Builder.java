@@ -60,7 +60,7 @@ public final class Mt567Builder {
         }
     }
 
-    /** The text block of the status advice, without the {@code {4:} frame. */
+    /** The text block of the status advice, without the <code>&#123;4:</code> frame. */
     public static String build(SwiftTagListBlock instruction, Status status, Date created) {
         Instruction source = Instruction.read(instruction);
         StringBuilder b = new StringBuilder();

@@ -106,7 +106,7 @@ public final class Mt565Builder {
     }
 
     /**
-     * The text block of the instruction, without the {@code {4:} frame.
+     * The text block of the instruction, without the <code>&#123;4:</code> frame.
      * @param notification block 4 of the MT 564
      * @param option       the {@code CAOPTN} sequence to instruct, including its 16R and 16S
      * @param account      one of {@link #accounts} or {@code null} if the account was entered by hand

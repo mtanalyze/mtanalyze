@@ -51,7 +51,7 @@ public final class Mt537Builder {
 
     private Mt537Builder() {}
 
-    /** One MT 537: the BICs for its header and its text block without the {@code {4:} frame. */
+    /** One MT 537: the BICs for its header and its text block without the <code>&#123;4:</code> frame. */
     public static final class Statement {
         private final String sender;
         private final String receiver;
