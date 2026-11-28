@@ -19,6 +19,7 @@ import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.SwiftMessage;
 
 import com.mtanalyze.parser.HintDictionary;
+import com.mtanalyze.parser.MtParser;
 import com.mtanalyze.ui.view.PanelDecor;
 import com.mtanalyze.ui.view.RoundedPanel;
 import com.mtanalyze.ui.filter.ColumnFilterRow;
@@ -62,6 +63,9 @@ public class LineItemPanel extends JPanel {
         void switchDetailCard(String card);
         void showAppendTextDialog();
         void appendFile();
+        void createMt537(List<SwiftMessage> advices);
+        void createMt565(SwiftMessage notification, LineItem option);
+        void createMt567(SwiftMessage instruction);
         void setStatus(String message);
     }
 
@@ -331,7 +335,8 @@ public class LineItemPanel extends JPanel {
         int viewRow = lineItemTable.rowAtPoint(e.getPoint());
         int viewCol = lineItemTable.columnAtPoint(e.getPoint());
         if (viewRow < 0) return;
-        lineItemTable.setRowSelectionInterval(viewRow, viewRow);
+        // keep a multi-row selection when the click is inside it
+        if (!lineItemTable.isRowSelected(viewRow)) lineItemTable.setRowSelectionInterval(viewRow, viewRow);
         int modelRow = lineItemTable.convertRowIndexToModel(viewRow);
         buildRowContextMenu(modelRow, viewRow, viewCol).show(e.getComponent(), e.getX(), e.getY());
     }
@@ -402,6 +407,10 @@ public class LineItemPanel extends JPanel {
             if (mtVal != null && mtVal.length() > 2) popup.add(makeIsoDocItem(mtVal));
         }
 
+        addCreateMt537MenuItem(popup);
+        addCreateMt565MenuItem(popup);
+        addCreateMt567MenuItem(popup);
+
         // ── Display ───────────────────────────────────────────────────────
         popup.addSeparator();
         popup.add(makeMultilineRowItem());
@@ -413,6 +422,48 @@ public class LineItemPanel extends JPanel {
         popup.add(clearFiltersItem);
 
         return popup;
+    }
+
+    /** Offered only if every selected row is an MT 548. */
+    private void addCreateMt537MenuItem(JPopupMenu popup) {
+        List<SwiftMessage> advices = new ArrayList<>();
+        for (int viewRow : lineItemTable.getSelectedRows()) {
+            SwiftMessage msg = model.getMessageForRow(lineItemTable.convertRowIndexToModel(viewRow));
+            if (!"MT548".equals(msg.mtType())) return;
+            advices.add(msg);
+        }
+        if (advices.isEmpty()) return;
+        popup.addSeparator();
+        JMenuItem item = new JMenuItem("Create MT 537");
+        item.addActionListener(ae -> host.createMt537(advices));
+        popup.add(item);
+    }
+
+    /** Offered for a single selected MT 564 row; the row's {@code CAOPTN} is the option to instruct. */
+    private void addCreateMt565MenuItem(JPopupMenu popup) {
+        if (lineItemTable.getSelectedRowCount() != 1) return;
+        int modelRow = lineItemTable.convertRowIndexToModel(lineItemTable.getSelectedRow());
+        SwiftMessage msg = model.getMessageForRow(modelRow);
+        if (!"MT564".equals(msg.mtType())) return;
+        LineItem option = model.getLineItemForRow(modelRow);
+        if (option == null) return;
+        popup.addSeparator();
+        JMenuItem item = new JMenuItem("Create MT 565");
+        // an MT 564 without CAOPTN is shown as one row without an option
+        item.setEnabled(option.getValue(MtParser.SEQ_KEY).startsWith("CAOPTN"));
+        item.addActionListener(ae -> host.createMt565(msg, option));
+        popup.add(item);
+    }
+
+    /** Offered for a single selected MT 565. */
+    private void addCreateMt567MenuItem(JPopupMenu popup) {
+        if (lineItemTable.getSelectedRowCount() != 1) return;
+        SwiftMessage msg = model.getMessageForRow(lineItemTable.convertRowIndexToModel(lineItemTable.getSelectedRow()));
+        if (!"MT565".equals(msg.mtType())) return;
+        popup.addSeparator();
+        JMenuItem item = new JMenuItem("Create MT 567");
+        item.addActionListener(ae -> host.createMt567(msg));
+        popup.add(item);
     }
 
     private JCheckBoxMenuItem makeMultilineRowItem() {

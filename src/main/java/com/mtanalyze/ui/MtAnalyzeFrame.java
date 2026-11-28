@@ -21,6 +21,10 @@ import com.mtanalyze.model.LineItemListener;
 import com.mtanalyze.model.SwiftMessage;
 import com.mtanalyze.config.SystemConfig;
 import com.mtanalyze.parser.HintDictionary;
+import com.mtanalyze.parser.MtParser;
+import com.mtanalyze.parser.Mt537Builder;
+import com.mtanalyze.parser.Mt565Builder;
+import com.mtanalyze.parser.Mt567Builder;
 import com.mtanalyze.ui.view.NotificationPanel;
 import com.mtanalyze.ui.view.TagView;
 import com.mtanalyze.util.FileChoosers;
@@ -667,6 +671,13 @@ public class MtAnalyzeFrame extends JFrame {
                 @Override public void switchDetailCard(String card) { LineItemTab.this.switchDetailCard(card); }
                 @Override public void showAppendTextDialog() { LineItemTab.this.showAppendTextDialog(); }
                 @Override public void appendFile() { MtAnalyzeFrame.this.onAppendFile(); }
+                @Override public void createMt537(List<SwiftMessage> advices) { LineItemTab.this.createMt537(advices); }
+                @Override public void createMt565(SwiftMessage notification, LineItem option) {
+                    LineItemTab.this.createMt565(notification, option);
+                }
+                @Override public void createMt567(SwiftMessage instruction) {
+                    LineItemTab.this.createMt567(instruction);
+                }
                 @Override public void setStatus(String message) { setStatusText(message); }
             };
         }
@@ -947,6 +958,48 @@ public class MtAnalyzeFrame extends JFrame {
             if (appended.isEmpty()) return;
             String name = appended.get(0).getName();
             updateTitle(appended.size() == 1 ? name : name + " +" + (appended.size() - 1));
+        }
+
+        /** Builds MT 537 statements from MT 548 advices and shows them in a new tab. */
+        private void createMt537(List<SwiftMessage> advices) {
+            List<Mt537Builder.Statement> statements = Mt537Builder.build(
+                advices.stream().map(SwiftMessage::raw).collect(Collectors.toList()), new Date());
+            String rje = statements.stream()
+                .map(s -> RjeImporter.wrapBlock4(s.block4(), "537", s.sender(), s.receiver()))
+                .collect(Collectors.joining("\n$\n"));
+            openCreatedTab(rje, "MT 537", "Created " + statements.size() + " MT 537 from " + advices.size() + " MT 548");
+        }
+
+        /** Builds the MT 565 instruction for one option of an MT 564 and shows it in a new tab. */
+        private void createMt565(SwiftMessage notification, LineItem option) {
+            com.prowidesoftware.swift.model.SwiftTagListBlock block4 = notification.raw().getSwiftMessage().getBlock4();
+            InstructionDialog.Input input = InstructionDialog.show(MtAnalyzeFrame.this,
+                option.getValue(MtParser.SEQ_KEY), Mt565Builder.accounts(block4));
+            if (input == null) return;
+            String text = Mt565Builder.build(block4, option.sequence(),
+                input.account, input.accountName, input.quantity, new Date());
+            // the instruction goes back to the sender of the notification
+            String rje = RjeImporter.wrapBlock4(text, "565",
+                notification.raw().getReceiver(), notification.raw().getSender());
+            openCreatedTab(rje, "MT 565", "Created MT 565 from MT 564");
+        }
+
+        /** Builds the MT 567 status advice for an MT 565 and shows it in a new tab. */
+        private void createMt567(SwiftMessage instruction) {
+            Mt567Builder.Status status = StatusDialog.show(MtAnalyzeFrame.this);
+            if (status == null) return;
+            String text = Mt567Builder.build(instruction.raw().getSwiftMessage().getBlock4(), status, new Date());
+            // the advice goes back to the sender of the instruction
+            String rje = RjeImporter.wrapBlock4(text, "567",
+                instruction.raw().getReceiver(), instruction.raw().getSender());
+            openCreatedTab(rje, "MT 567", "Created MT 567 from MT 565");
+        }
+
+        private void openCreatedTab(String rje, String title, String status) {
+            LineItemTab tab = openNewTab();
+            tab.appendFromContent(rje);
+            tab.updateTitle(title);
+            tab.setStatus(status);
         }
 
         void error(String msg) {

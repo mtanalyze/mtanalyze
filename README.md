@@ -14,6 +14,9 @@ An open-source desktop tool for viewing SWIFT MT files. Load RJE files into one 
 - **Sequence designators from the SWIFT specification** — columns and detail rows use the sequence names of the message type (`A`, `A1`, `B1a`, `E1` ...), taken from the Prowide message classes.
 - **Field meaning at a glance** — tooltips explain tags, qualifiers, components and qualifier values with the ISO 15022 description.
 - **Filters** — dropdown value lists per column.
+- **MT 537 from MT 548** — select one or more MT 548, then right-click > **Create MT 537**. The statement of pending transactions opens in a new tab, one per sender, receiver and safekeeping account. Penalties and additional information are not taken over, and the result is not validated against the SWIFT message rules.
+- **MT 565 from MT 564** — right-click an option row of an MT 564 > **Create MT 565**. You confirm the safekeeping account and the quantity (prefilled with the eligible balance, if given); the instruction opens in a new tab. It is not validated against the SWIFT message rules either.
+- **MT 567 from MT 565** — right-click an MT 565 > **Create MT 567**. You choose the status (accepted, pending, rejected or another code) and its reason; the status advice opens in a new tab, also without validation against the SWIFT message rules.
 - **Detail panel** — Tags and Components of the selected line item, Source text, and a Notifications log.
 - **Dark and light theme** — switch in Settings.
 
@@ -21,7 +24,7 @@ An open-source desktop tool for viewing SWIFT MT files. Load RJE files into one 
 
 ## Getting Started
 
-**Requirements:** Java 8 or higher. Release 1.2.0 and its Maven Central jar still require Java 17; Java 8 support applies to later releases and to builds from the current source.
+**Requirements:** Java 8 or higher for [release v1.0.13](https://github.com/mtanalyze/mtanalyze/releases/tag/v1.0.13) and for builds from the current source. Release v1.2.0 and the Maven Central jar require Java 17.
 
 MT Analyze is a single self-contained JAR — no installation, no admin rights.
 
@@ -29,7 +32,7 @@ MT Analyze is a single self-contained JAR — no installation, no admin rights.
 2. Double-click it, or run:
 
 ```bash
-java -jar MT-Analyze-v1.2.0.jar
+java -jar MT-Analyze-v<version>.jar
 ```
 
 *(Optional)* Each [Releases](https://github.com/mtanalyze/mtanalyze/releases) page shows a SHA256 digest next to the JAR asset, if you'd like to verify the download — compare it against the output of:
@@ -136,7 +139,7 @@ The report is written to `target/dependency-check-report.html`.
 
 ## Use it from Maven Central
 
-MT Analyze is published on [Maven Central](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze) — GPG-signed and validated by Sonatype's Central Publisher, so you can pull the jar straight from Central instead of trusting a random download link. The jar is also available from [Releases](https://github.com/mtanalyze/mtanalyze/releases).
+MT Analyze is published on [Maven Central](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze) — GPG-signed and validated by Sonatype's Central Publisher, so you can pull the jar straight from Central instead of trusting a random download link. The latest version on Central is 1.2.0, which requires Java 17. For a Java 8 jar, download v1.0.13 from [Releases](https://github.com/mtanalyze/mtanalyze/releases).
 
 ```bash
 mvn org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy \
