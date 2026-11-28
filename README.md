@@ -14,9 +14,6 @@ An open-source desktop tool for viewing SWIFT MT files. Load RJE files into one 
 - **Sequence designators from the SWIFT specification** — columns and detail rows use the sequence names of the message type (`A`, `A1`, `B1a`, `E1` ...), taken from the Prowide message classes.
 - **Field meaning at a glance** — tooltips explain tags, qualifiers, components and qualifier values with the ISO 15022 description.
 - **Filters** — dropdown value lists per column.
-- **MT 537 from MT 548** — select one or more MT 548, then right-click > **Create MT 537**. The statement of pending transactions opens in a new tab, one per sender, receiver and safekeeping account. Penalties and additional information are not taken over, and the result is not validated against the SWIFT message rules.
-- **MT 565 from MT 564** — right-click an option row of an MT 564 > **Create MT 565**. You confirm the safekeeping account and the quantity (prefilled with the eligible balance, if given); the instruction opens in a new tab. It is not validated against the SWIFT message rules either.
-- **MT 567 from MT 565** — right-click an MT 565 > **Create MT 567**. You choose the status (accepted, pending, rejected or another code) and its reason; the status advice opens in a new tab, also without validation against the SWIFT message rules.
 - **Detail panel** — Tags and Components of the selected line item, Source text, and a Notifications log.
 - **Dark and light theme** — switch in Settings.
 
