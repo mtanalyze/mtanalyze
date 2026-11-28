@@ -87,6 +87,10 @@
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>com.mtanalyze.MtAnalyze</mainClass>
+                                    <!-- FlatLaf lädt native Bibliotheken; ab Java 24 sonst eine Warnung -->
+                                    <manifestEntries>
+                                        <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                                    </manifestEntries>
                                 </transformer>
                                 <!-- META-INF/services-Dateien korrekt zusammenführen -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
@@ -160,6 +164,10 @@
                                     <transformers>
                                         <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                             <mainClass>com.mtanalyze.MtAnalyze</mainClass>
+                                            <!-- FlatLaf lädt native Bibliotheken; ab Java 24 sonst eine Warnung -->
+                                            <manifestEntries>
+                                                <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                                            </manifestEntries>
                                         </transformer>
                                         <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                         <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheLicenseResourceTransformer"/>
