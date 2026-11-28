@@ -30,39 +30,116 @@ public final class FrameMenuBar {
     private FrameMenuBar() {}
 
     // -----------------------------------------------------------------------
-    // Public output record – items the frame stores for runtime access
+    // Public output type – items the frame stores for runtime access
     // -----------------------------------------------------------------------
 
-    public record Items(
-        JMenuBar              menuBar,
-        JButton               searchButton,
-        JRadioButtonMenuItem  menuNotifications,
-        JRadioButtonMenuItem  menuTags,
-        JRadioButtonMenuItem  menuSource,
-        JRadioButtonMenuItem  menuComponents
-    ) {}
+    public static final class Items {
+        private final JMenuBar menuBar;
+        private final JButton searchButton;
+        private final JRadioButtonMenuItem menuNotifications;
+        private final JRadioButtonMenuItem menuTags;
+        private final JRadioButtonMenuItem menuSource;
+        private final JRadioButtonMenuItem menuComponents;
+
+        public Items(JMenuBar menuBar,
+                JButton searchButton,
+                JRadioButtonMenuItem menuNotifications,
+                JRadioButtonMenuItem menuTags,
+                JRadioButtonMenuItem menuSource,
+                JRadioButtonMenuItem menuComponents) {
+            this.menuBar = menuBar;
+            this.searchButton = searchButton;
+            this.menuNotifications = menuNotifications;
+            this.menuTags = menuTags;
+            this.menuSource = menuSource;
+            this.menuComponents = menuComponents;
+        }
+
+        public JMenuBar menuBar() { return menuBar; }
+        public JButton searchButton() { return searchButton; }
+        public JRadioButtonMenuItem menuNotifications() { return menuNotifications; }
+        public JRadioButtonMenuItem menuTags() { return menuTags; }
+        public JRadioButtonMenuItem menuSource() { return menuSource; }
+        public JRadioButtonMenuItem menuComponents() { return menuComponents; }
+    }
 
     // -----------------------------------------------------------------------
     // Callbacks – everything the frame supplies
     // -----------------------------------------------------------------------
 
-    public record Callbacks(
-        // File menu
-        Runnable          onNewTab,
-        Runnable          onOpenFile,
-        Runnable          onCloseTab,
-        Runnable          onShowSettings,
-        Runnable          onShowSearchPopup,
-        Runnable          onHelp,
-        Runnable          onAbout,
-        // Edit menu (rebuilt on open)
-        Consumer<JMenu>   populateEditMenu,
-        // View menu – right detail panel
-        Runnable          onShowNotifications,
-        Runnable          onShowTags,
-        Runnable          onShowSource,
-        Runnable          onShowComponents
-    ) {}
+    public static final class AppActions {
+        private final Runnable onNewTab;
+        private final Runnable onOpenFile;
+        private final Runnable onCloseTab;
+        private final Runnable onShowSettings;
+        private final Runnable onShowSearchPopup;
+        private final Runnable onHelp;
+        private final Runnable onAbout;
+
+        public AppActions(Runnable onNewTab,
+                Runnable onOpenFile,
+                Runnable onCloseTab,
+                Runnable onShowSettings,
+                Runnable onShowSearchPopup,
+                Runnable onHelp,
+                Runnable onAbout) {
+            this.onNewTab = onNewTab;
+            this.onOpenFile = onOpenFile;
+            this.onCloseTab = onCloseTab;
+            this.onShowSettings = onShowSettings;
+            this.onShowSearchPopup = onShowSearchPopup;
+            this.onHelp = onHelp;
+            this.onAbout = onAbout;
+        }
+
+        public Runnable onNewTab() { return onNewTab; }
+        public Runnable onOpenFile() { return onOpenFile; }
+        public Runnable onCloseTab() { return onCloseTab; }
+        public Runnable onShowSettings() { return onShowSettings; }
+        public Runnable onShowSearchPopup() { return onShowSearchPopup; }
+        public Runnable onHelp() { return onHelp; }
+        public Runnable onAbout() { return onAbout; }
+    }
+
+    public static final class ViewActions {
+        private final Runnable onShowNotifications;
+        private final Runnable onShowTags;
+        private final Runnable onShowSource;
+        private final Runnable onShowComponents;
+
+        public ViewActions(Runnable onShowNotifications,
+                Runnable onShowTags,
+                Runnable onShowSource,
+                Runnable onShowComponents) {
+            this.onShowNotifications = onShowNotifications;
+            this.onShowTags = onShowTags;
+            this.onShowSource = onShowSource;
+            this.onShowComponents = onShowComponents;
+        }
+
+        public Runnable onShowNotifications() { return onShowNotifications; }
+        public Runnable onShowTags() { return onShowTags; }
+        public Runnable onShowSource() { return onShowSource; }
+        public Runnable onShowComponents() { return onShowComponents; }
+    }
+
+    public static final class Callbacks {
+        private final AppActions app;
+        private final Consumer<JMenu> populateEditMenu;
+        private final ViewActions view;
+
+        public Callbacks(AppActions app,
+                Consumer<JMenu> populateEditMenu,
+                ViewActions view) {
+            this.app = app;
+            this.populateEditMenu = populateEditMenu;
+            this.view = view;
+        }
+
+        public AppActions app() { return app; }
+        public Consumer<JMenu> populateEditMenu() { return populateEditMenu; }
+        public ViewActions view() { return view; }
+    }
 
     // -----------------------------------------------------------------------
     // Factory
@@ -73,16 +150,16 @@ public final class FrameMenuBar {
         // ── File menu ─────────────────────────────────────────────────────
         JMenu fileMenu = new JMenu("File");
 
-        JMenuItem newTabItem = item("New", ToolbarIcons.menuNewTab(), "ctrl N", cb.onNewTab());
+        JMenuItem newTabItem = item("New", ToolbarIcons.menuNewTab(), "ctrl N", cb.app().onNewTab());
 
-        JMenuItem openMtItem = item("Open...", ToolbarIcons.menuImportFile(), "ctrl O", cb.onOpenFile());
+        JMenuItem openMtItem = item("Open...", ToolbarIcons.menuImportFile(), "ctrl O", cb.app().onOpenFile());
 
         fileMenu.add(newTabItem);
         fileMenu.addSeparator();
         fileMenu.add(openMtItem);
-        fileMenu.add(item("Close", ToolbarIcons.menuClose(), "ctrl W", cb.onCloseTab()));
+        fileMenu.add(item("Close", ToolbarIcons.menuClose(), "ctrl W", cb.app().onCloseTab()));
         fileMenu.addSeparator();
-        fileMenu.add(item("Settings...", ToolbarIcons.menuSettings(), null, cb.onShowSettings()));
+        fileMenu.add(item("Settings...", ToolbarIcons.menuSettings(), null, cb.app().onShowSettings()));
         fileMenu.addSeparator();
         fileMenu.add(item("Exit",        ToolbarIcons.menuExit(),     "ctrl Q", () -> System.exit(0)));
 
@@ -90,22 +167,22 @@ public final class FrameMenuBar {
         JRadioButtonMenuItem menuNotifications = new JRadioButtonMenuItem("Notifications");
         menuNotifications.setIcon(ToolbarIcons.notificationIcon());
         menuNotifications.setAccelerator(KeyStroke.getKeyStroke("ctrl 3"));
-        menuNotifications.addActionListener(e -> cb.onShowNotifications().run());
+        menuNotifications.addActionListener(e -> cb.view().onShowNotifications().run());
 
         JRadioButtonMenuItem menuTags = new JRadioButtonMenuItem("Tags");
         menuTags.setIcon(ToolbarIcons.tagsIcon());
         menuTags.setAccelerator(KeyStroke.getKeyStroke("ctrl 4"));
-        menuTags.addActionListener(e -> cb.onShowTags().run());
+        menuTags.addActionListener(e -> cb.view().onShowTags().run());
 
         JRadioButtonMenuItem menuSource = new JRadioButtonMenuItem("Source");
         menuSource.setIcon(ToolbarIcons.sourceIcon());
         menuSource.setAccelerator(KeyStroke.getKeyStroke("ctrl 5"));
-        menuSource.addActionListener(e -> cb.onShowSource().run());
+        menuSource.addActionListener(e -> cb.view().onShowSource().run());
 
         JRadioButtonMenuItem menuComponents = new JRadioButtonMenuItem("Components");
         menuComponents.setIcon(ToolbarIcons.splitValues());
         menuComponents.setAccelerator(KeyStroke.getKeyStroke("ctrl 6"));
-        menuComponents.addActionListener(e -> cb.onShowComponents().run());
+        menuComponents.addActionListener(e -> cb.view().onShowComponents().run());
 
         ButtonGroup detailViewGroup = new ButtonGroup();
         detailViewGroup.add(menuNotifications);
@@ -123,12 +200,12 @@ public final class FrameMenuBar {
         // ── Help menu ─────────────────────────────────────────────────────
         JMenuItem helpItem = new JMenuItem("Help...", ToolbarIcons.menuHelp());
         helpItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F1, 0));
-        helpItem.addActionListener(e -> cb.onHelp().run());
+        helpItem.addActionListener(e -> cb.app().onHelp().run());
 
         JMenu helpMenu = new JMenu("Help");
         helpMenu.add(helpItem);
         helpMenu.addSeparator();
-        helpMenu.add(item("About MT Analyze App...", ToolbarIcons.menuAbout(), null, cb.onAbout()));
+        helpMenu.add(item("About MT Analyze App...", ToolbarIcons.menuAbout(), null, cb.app().onAbout()));
 
         // ── Assemble bar ──────────────────────────────────────────────────
         JMenuBar menuBar = new JMenuBar();
@@ -140,9 +217,9 @@ public final class FrameMenuBar {
         menuBar.add(Box.createHorizontalGlue());
 
         JButton searchBtn = FrameLayout.makeNavButton(ToolbarIcons.search(), "Search (Ctrl+F)");
-        searchBtn.addActionListener(e -> cb.onShowSearchPopup().run());
+        searchBtn.addActionListener(e -> cb.app().onShowSearchPopup().run());
         JButton settingsBtn = FrameLayout.makeNavButton(ToolbarIcons.settings(), "Settings");
-        settingsBtn.addActionListener(e -> cb.onShowSettings().run());
+        settingsBtn.addActionListener(e -> cb.app().onShowSettings().run());
         menuBar.add(searchBtn);
         menuBar.add(settingsBtn);
 

@@ -17,10 +17,10 @@ package com.mtanalyze.parser;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -58,7 +58,7 @@ public final class HintDictionary {
     /** LRU result cache for qualifierValueDescription — same qualifier/value pairs repeat on every render. */
     @SuppressWarnings("java:S2160")
     private final Map<String, Optional<String>> qualValCache =
-            Collections.synchronizedMap(new LinkedHashMap<>(QUAL_VAL_CACHE_SIZE + 1, 0.75f, true) {
+            Collections.synchronizedMap(new LinkedHashMap<String, Optional<String>>(QUAL_VAL_CACHE_SIZE + 1, 0.75f, true) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, Optional<String>> e) {
                     return size() > QUAL_VAL_CACHE_SIZE;
@@ -168,7 +168,7 @@ public final class HintDictionary {
 
     private static void loadCsvFromFile(File file, int minCols, RowConsumer consumer) {
         try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+                new InputStreamReader(Files.newInputStream(file.toPath()), StandardCharsets.UTF_8))) {
             boolean header = true;
             String line;
             while ((line = br.readLine()) != null) {

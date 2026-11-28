@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Collections;
 
 public class MtParser {
 
@@ -46,7 +47,7 @@ public class MtParser {
     private final Lookups          lookups    = new Lookups();
     /** Sequence designators of the message being parsed and the designator of each data tag's sequence. */
     private SequenceNames          names      = SequenceNames.NONE;
-    private Map<Tag, String>       tagSeq     = Map.of();
+    private Map<Tag, String>       tagSeq     = Collections.emptyMap();
     private final List<LineItem>      lineItems    = new ArrayList<>();
     private final List<ColumnDef>  columnDefs = new ArrayList<>();
     private final Set<String>      knownColKeys = new HashSet<>();
@@ -177,7 +178,7 @@ public class MtParser {
             s.currentTags.add(t);
             return;
         }
-        if (!isBoundary(t)) registerTag(t, s.headerData, s.headerCounts);
+        if (isDataTag(t)) registerTag(t, s.headerData, s.headerCounts);
         s.headerTags.add(t);
     }
 
@@ -202,8 +203,8 @@ public class MtParser {
         s.rowCounts   = null;
     }
 
-    private static boolean isBoundary(Tag t) {
-        return "16R".equals(t.getName()) || "16S".equals(t.getName());
+    private static boolean isDataTag(Tag t) {
+        return !"16R".equals(t.getName()) && !"16S".equals(t.getName());
     }
 
     /** Mutable state of {@link #parseTransMode}: the header collected so far and the row being read. */
@@ -223,7 +224,7 @@ public class MtParser {
         Map<String, String>  row       = new LinkedHashMap<>();
         Map<String, Integer> occCounts = new LinkedHashMap<>();
         for (Tag t : b4.getTags()) {
-            if (!isBoundary(t)) registerTag(t, row, occCounts);
+            if (isDataTag(t)) registerTag(t, row, occCounts);
         }
 
         if (!row.isEmpty()) {

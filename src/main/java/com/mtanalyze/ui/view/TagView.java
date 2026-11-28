@@ -338,7 +338,7 @@ public class TagView extends RoundedPanel implements LineItemListener {
         if (detailColumnFilterRow == null) return;
         Map<Integer, Set<String>> dropFilters = detailColumnFilterRow.getActiveFilters();
         if (dropFilters.isEmpty()) return;
-        filters.add(new RowFilter<>() {
+        filters.add(new RowFilter<DefaultTableModel, Integer>() {
             @Override
             public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
                 return FilterSupport.passesDropFilter(e, dropFilters);
@@ -389,13 +389,14 @@ public class TagView extends RoundedPanel implements LineItemListener {
     }
 
     private int defaultDetailColWidth(int colIndex) {
-        return switch (colIndex) {
-            case 0, 2 -> 80;
-            case 1    -> 50;
-            case 3    -> showComponents ? 130 : 350;
-            case 4    -> 250;
-            default   -> 100;
-        };
+        switch (colIndex) {
+            case 0:
+            case 2:  return 80;
+            case 1:  return 50;
+            case 3:  return showComponents ? 130 : 350;
+            case 4:  return 250;
+            default: return 100;
+        }
     }
 
     // -----------------------------------------------------------------------

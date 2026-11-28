@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.prefs.Preferences;
 import java.util.stream.IntStream;
+import java.util.stream.Collectors;
 
 /**
  * Main application window. Hosts a tab strip of independent {@link LineItemTab} workspaces —
@@ -121,7 +122,7 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private void setupIcons() {
-        setIconImages(IntStream.of(16, 24, 32, 48, 64, 128).mapToObj(AppIcon::createAppIcon).toList());
+        setIconImages(IntStream.of(16, 24, 32, 48, 64, 128).mapToObj(AppIcon::createAppIcon).collect(Collectors.toList()));
     }
 
     private void setupMenuBar() {
@@ -135,20 +136,22 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private FrameMenuBar.Callbacks createMenuCallbacks() {
-        return new FrameMenuBar.Callbacks(
+        FrameMenuBar.AppActions app = new FrameMenuBar.AppActions(
             this::openNewTab,
             this::onOpenFile,
             () -> closeTab(tabs.getSelectedIndex()),
             this::showSettings,
             this::showSearchPopup,
             () -> HelpDialog.show(this),
-            this::showAboutDialog,
-            this::populateEditMenu,
+            this::showAboutDialog
+        );
+        FrameMenuBar.ViewActions view = new FrameMenuBar.ViewActions(
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.NOTIFICATIONS)),
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.INSPECTOR)),
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.EDITOR)),
             () -> withActiveTab(LineItemTab::switchToComponents)
         );
+        return new FrameMenuBar.Callbacks(app, this::populateEditMenu, view);
     }
 
     private void showSettings() {
@@ -162,9 +165,10 @@ public class MtAnalyzeFrame extends JFrame {
 
     private void populateEditMenu(JMenu menu) {
         java.awt.Component fo = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
-        if (fo instanceof JTextField tf) {
+        if (fo instanceof JTextField) {
+            JTextField tf = (JTextField) fo;
             boolean hasSel = tf.getSelectedText() != null && !tf.getSelectedText().isEmpty();
-            int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+            int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
             JMenuItem copyItem  = new JMenuItem("Copy",  ToolbarIcons.menuCopy());
             JMenuItem cutItem   = new JMenuItem("Cut");
             JMenuItem pasteItem = new JMenuItem(MENU_PASTE, ToolbarIcons.menuPaste());
@@ -180,7 +184,7 @@ public class MtAnalyzeFrame extends JFrame {
         int viewRow = tbl.getSelectedRow();
         int viewCol = tbl.getSelectedColumn();
 
-        int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
         if (tbl == t.tagPanel.getTable()) {
             copyPopupItemsToMenu(t.tagPanel.buildContextMenu(viewRow, viewCol), menu);
             menu.addSeparator();
@@ -208,9 +212,10 @@ public class MtAnalyzeFrame extends JFrame {
         for (java.awt.Component c : popup.getComponents()) {
             if (c instanceof JSeparator) {
                 menu.addSeparator();
-            } else if (c instanceof JMenuItem src) {
-                JMenuItem copy = src instanceof JCheckBoxMenuItem check
-                        ? new JCheckBoxMenuItem(src.getText(), src.getIcon(), check.isSelected())
+            } else if (c instanceof JMenuItem) {
+                JMenuItem src = (JMenuItem) c;
+                JMenuItem copy = src instanceof JCheckBoxMenuItem
+                        ? new JCheckBoxMenuItem(src.getText(), src.getIcon(), src.isSelected())
                         : new JMenuItem(src.getText(), src.getIcon());
                 copy.setEnabled(src.isEnabled());
                 copy.setAccelerator(src.getAccelerator());
@@ -568,11 +573,15 @@ public class MtAnalyzeFrame extends JFrame {
 
     private static void setDockIcon() {
         try {
-            java.awt.Taskbar taskbar = java.awt.Taskbar.getTaskbar();
-            if (taskbar.isSupported(java.awt.Taskbar.Feature.ICON_IMAGE))
-                taskbar.setIconImage(AppIcon.createAppIcon(128));
-        } catch (UnsupportedOperationException | SecurityException ignored) {
-            // not supported on this platform
+            // java.awt.Taskbar exists from Java 9 on, so it is looked up reflectively
+            Class<?> taskbarClass = Class.forName("java.awt.Taskbar");
+            Class<?> featureClass = Class.forName("java.awt.Taskbar$Feature");
+            Object taskbar = taskbarClass.getMethod("getTaskbar").invoke(null);
+            Object iconFeature = featureClass.getField("ICON_IMAGE").get(null);
+            if (Boolean.TRUE.equals(taskbarClass.getMethod("isSupported", featureClass).invoke(taskbar, iconFeature)))
+                taskbarClass.getMethod("setIconImage", java.awt.Image.class).invoke(taskbar, AppIcon.createAppIcon(128));
+        } catch (ReflectiveOperationException | SecurityException ignored) {
+            // Java 8, or not supported on this platform
         }
     }
 
@@ -705,7 +714,7 @@ public class MtAnalyzeFrame extends JFrame {
         private JMenuItem makeCopyTableItem(JTable table) {
             JMenuItem item = new JMenuItem("Copy Table", ToolbarIcons.menuCopyTable());
             item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_T,
-                Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+                Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
             item.addActionListener(ae -> copyTableToClipboard(table));
             return item;
         }
@@ -799,7 +808,23 @@ public class MtAnalyzeFrame extends JFrame {
             return finalizeAppend(RjeImporter.fromText(text, config.getMaxEntries()));
         }
 
-        private record Block4Header(String mtType, String sender, String receiver) {}
+        private final class Block4Header {
+            private final String mtType;
+            private final String sender;
+            private final String receiver;
+
+            private Block4Header(String mtType,
+                    String sender,
+                    String receiver) {
+                this.mtType = mtType;
+                this.sender = sender;
+                this.receiver = receiver;
+            }
+
+            String mtType() { return mtType; }
+            String sender() { return sender; }
+            String receiver() { return receiver; }
+        }
 
         /** Asks for the message type and BICs of a pasted Block 4; the BICs default to the Settings. */
         private Block4Header promptBlock4Header() {
@@ -918,7 +943,7 @@ public class MtAnalyzeFrame extends JFrame {
          */
         private void appendDroppedFiles(List<File> files) {
             // sequential stream: the files are appended in the order they were dropped
-            List<File> appended = files.stream().filter(this::appendFile).toList();
+            List<File> appended = files.stream().filter(this::appendFile).collect(Collectors.toList());
             if (appended.isEmpty()) return;
             String name = appended.get(0).getName();
             updateTitle(appended.size() == 1 ? name : name + " +" + (appended.size() - 1));

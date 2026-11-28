@@ -29,10 +29,31 @@ final class SettingsDialog {
 
     private SettingsDialog() {}
 
-    record Config(ThemeConfig theme, SystemKeys system) {
-        record SystemKeys(Supplier<String> getSender, Supplier<String> getReceiver,
-                           Supplier<Integer> getMaxEntries,
-                           Saver save) {
+    static final class Config {
+        private final ThemeConfig theme;
+        private final SystemKeys system;
+
+        Config(ThemeConfig theme,
+                SystemKeys system) {
+            this.theme = theme;
+            this.system = system;
+        }
+
+        static final class SystemKeys {
+            private final Supplier<String> getSender;
+            private final Supplier<String> getReceiver;
+            private final Supplier<Integer> getMaxEntries;
+            private final Saver save;
+
+            SystemKeys(Supplier<String> getSender,
+                    Supplier<String> getReceiver,
+                    Supplier<Integer> getMaxEntries,
+                    Saver save) {
+                this.getSender = getSender;
+                this.getReceiver = getReceiver;
+                this.getMaxEntries = getMaxEntries;
+                this.save = save;
+            }
         }
 
         @FunctionalInterface
@@ -40,11 +61,27 @@ final class SettingsDialog {
             void save(String sender, String receiver, int maxEntries);
         }
 
-        record ThemeConfig(Consumer<String> onChange) {
+        static final class ThemeConfig {
+            private final Consumer<String> onChange;
+
+            ThemeConfig(Consumer<String> onChange) {
+                this.onChange = onChange;
+            }
         }
     }
 
-    private record FormFields(JTextField sender, JTextField receiver, JTextField maxEntries) {
+    private static final class FormFields {
+        private final JTextField sender;
+        private final JTextField receiver;
+        private final JTextField maxEntries;
+
+        private FormFields(JTextField sender,
+                JTextField receiver,
+                JTextField maxEntries) {
+            this.sender = sender;
+            this.receiver = receiver;
+            this.maxEntries = maxEntries;
+        }
     }
 
     static void show(Frame owner, Preferences prefs, Config cfg) {

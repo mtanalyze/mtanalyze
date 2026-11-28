@@ -101,7 +101,7 @@ public final class HelpDialog {
             + "</table>"
             + "<p>Supported are statements of MT 530, 535, 536, 537, 564, 567, 569, 940 and 950 as well as "
             + "other messages with a <code>TRAN</code> sequence (several line items per statement), and "
-            + "MT 509, 514-518, 527, 540-548, 558, 565, 566, 568 and 578 (one line item per message). "
+            + "MT 502, 509, 514-518, 527, 540-548, 558, 565, 566, 568 and 578 (one line item per message). "
             + "Other message types are skipped and reported in the Notifications panel.</p>"
             + "<hr/>";
     }

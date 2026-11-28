@@ -70,7 +70,7 @@ final class RjeImporter {
             Iterator<String> messages = new RJEReader(in);
             while (messages.hasNext() && !batch.limitReached) {
                 String message = messages.next();
-                if (message.isBlank()) continue;
+                if (message.trim().isEmpty()) continue;
                 if (batch.entryCount >= maxEntries) batch.limitReached = true;
                 else parseRecordInto(message.trim(), batch, file);
             }
@@ -96,7 +96,7 @@ final class RjeImporter {
         } catch (Exception ex) {
             batch.errors++;
             String text = ex.getMessage();
-            if (text != null && !text.isBlank())
+            if (text != null && !text.trim().isEmpty())
                 batch.prowideLog.add("[SEVERE ] " + text);
         }
     }

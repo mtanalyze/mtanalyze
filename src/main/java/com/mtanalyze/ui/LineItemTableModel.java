@@ -19,6 +19,8 @@ import com.mtanalyze.model.LineItem;
 
 import javax.swing.table.AbstractTableModel;
 import java.util.List;
+import java.util.Collections;
+import java.util.ArrayList;
 
 /**
  * Live-view {@link AbstractTableModel} backed by the panel's entry list.
@@ -27,7 +29,7 @@ import java.util.List;
 final class LineItemTableModel extends AbstractTableModel {
 
     private final transient List<LineItem> allLineItems;
-    private transient List<ColumnDef>   visibleCols = List.of();
+    private transient List<ColumnDef>   visibleCols = Collections.emptyList();
 
     LineItemTableModel(List<LineItem> allLineItems) {
         this.allLineItems = allLineItems;
@@ -35,7 +37,7 @@ final class LineItemTableModel extends AbstractTableModel {
 
     /** Replaces the visible column set, then fires fireTableStructureChanged(). */
     void update(List<ColumnDef> visible) {
-        this.visibleCols = List.copyOf(visible);
+        this.visibleCols = Collections.unmodifiableList(new ArrayList<>(visible));
         fireTableStructureChanged();
     }
 

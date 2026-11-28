@@ -81,7 +81,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
             @Override public void mousePressed (MouseEvent e) { if (e.isPopupTrigger()) showPopup(e); }
             @Override public void mouseReleased(MouseEvent e) { if (e.isPopupTrigger()) showPopup(e); }
             private void showPopup(MouseEvent e) {
-                int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+                int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
                 boolean hasSel = textPane.getSelectedText() != null && !textPane.getSelectedText().isEmpty();
                 JMenuItem copyItem      = new JMenuItem("Copy");
                 JMenuItem selectAllItem = new JMenuItem("Select All");
@@ -136,7 +136,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
 
         // Ctrl/Cmd+F anywhere in the panel → focus search field
         KeyStroke ctrlF = KeyStroke.getKeyStroke(KeyEvent.VK_F,
-                Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+                Toolkit.getDefaultToolkit().getMenuShortcutKeyMask());
         textPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(ctrlF, "focusSearch");
         textPane.getActionMap().put("focusSearch", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -210,7 +210,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
 
     private void scrollToCentered(int pos) {
         try {
-            java.awt.geom.Rectangle2D r = textPane.modelToView2D(pos);
+            java.awt.geom.Rectangle2D r = textPane.modelToView(pos);
             if (r == null) return;
             Rectangle line = r.getBounds();
             Rectangle vis  = textPane.getVisibleRect();
@@ -221,7 +221,23 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
     }
 
     /** A tag line of Block 4: where it starts in the document, its name and its whitespace-normalized value. */
-    private record TagEntry(int start, String name, String value) {}
+    private static final class TagEntry {
+        private final int start;
+        private final String name;
+        private final String value;
+
+        private TagEntry(int start,
+                String name,
+                String value) {
+            this.start = start;
+            this.name = name;
+            this.value = value;
+        }
+
+        int start() { return start; }
+        String name() { return name; }
+        String value() { return value; }
+    }
 
     private static List<TagEntry> parseTagEntries(String text) {
         List<TagEntry> entries = new ArrayList<>();
@@ -347,7 +363,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
         }
         if (currentMatch >= 0 && currentMatch < matchStarts.size()) {
             try {
-                java.awt.geom.Rectangle2D r = textPane.modelToView2D(matchStarts.get(currentMatch));
+                java.awt.geom.Rectangle2D r = textPane.modelToView(matchStarts.get(currentMatch));
                 if (r != null) textPane.scrollRectToVisible(r.getBounds());
             } catch (BadLocationException ignored) { /* positions come from document text */ }
         }

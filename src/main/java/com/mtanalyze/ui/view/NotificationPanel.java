@@ -153,11 +153,12 @@ public class NotificationPanel extends RoundedPanel {
     }
 
     private static JPanel getJPanel(Entry e) {
-        Color accent = switch (e.type) {
-            case WARNING -> ACCENT_WARNING;
-            case ERROR -> ACCENT_ERROR;
-            default -> ACCENT_INFO;
-        };
+        Color accent;
+        switch (e.type) {
+            case WARNING: accent = ACCENT_WARNING; break;
+            case ERROR:   accent = ACCENT_ERROR;   break;
+            default:      accent = ACCENT_INFO;    break;
+        }
 
         JPanel item = new JPanel(new BorderLayout(6, 0));
         item.setOpaque(false);

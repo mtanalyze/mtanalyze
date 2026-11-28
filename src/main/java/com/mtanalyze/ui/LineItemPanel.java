@@ -41,6 +41,7 @@ import java.net.URI;
 import java.util.*;
 import java.util.List;
 import java.util.prefs.Preferences;
+import java.util.stream.Collectors;
 
 /**
  * Panel that shows the parsed MT entries in a filterable, sortable table.
@@ -67,7 +68,19 @@ public class LineItemPanel extends JPanel {
     // -----------------------------------------------------------------------
     // Preference-key bundle
     // -----------------------------------------------------------------------
-    public record PrefKeys(String colOrder, String colVis) {}
+    public static final class PrefKeys {
+        private final String colOrder;
+        private final String colVis;
+
+        public PrefKeys(String colOrder,
+                String colVis) {
+            this.colOrder = colOrder;
+            this.colVis = colVis;
+        }
+
+        public String colOrder() { return colOrder; }
+        public String colVis() { return colVis; }
+    }
 
 
     private static final String TOOLTIP_WRAP_MULTI  = "Entries: multi-line – Click to switch to single-line";
@@ -279,7 +292,7 @@ public class LineItemPanel extends JPanel {
         return new FileListTransferHandler() {
             @Override
             protected boolean handleFiles(List<File> files) {
-                List<File> fileFiles = files.stream().filter(File::isFile).toList();
+                List<File> fileFiles = files.stream().filter(File::isFile).collect(Collectors.toList());
                 if (fileFiles.isEmpty()) return false;
                 host.onFilesDropped(fileFiles);
                 return true;
@@ -367,7 +380,7 @@ public class LineItemPanel extends JPanel {
         popup.add(makeCopyCellItem(viewRow, viewCol));
         popup.add(makeCopyTableItem());
         JMenuItem appendItem = new JMenuItem("Paste", ToolbarIcons.menuPaste());
-        appendItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+        appendItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
         appendItem.addActionListener(ae -> host.showAppendTextDialog());
         popup.add(appendItem);
         JMenuItem appendFileItem = new JMenuItem("Append...", ToolbarIcons.menuAppendFile());
@@ -449,7 +462,7 @@ public class LineItemPanel extends JPanel {
 
     private JMenuItem makeCopyCellItem(int viewRow, int viewCol) {
         JMenuItem item = new JMenuItem("Copy", ToolbarIcons.menuCopy());
-        item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+        item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
         item.addActionListener(ae -> {
             Object value = lineItemTable.getValueAt(viewRow, viewCol);
             String text  = value != null ? value.toString() : "";
@@ -463,7 +476,7 @@ public class LineItemPanel extends JPanel {
     private JMenuItem makeCopyTableItem() {
         JMenuItem item = new JMenuItem("Copy Table", ToolbarIcons.menuCopyTable());
         item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_T,
-            Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()));
+            Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
         item.addActionListener(ae -> {
             Toolkit.getDefaultToolkit().getSystemClipboard()
                    .setContents(new StringSelection(tableToTsv()), null);
@@ -523,7 +536,7 @@ public class LineItemPanel extends JPanel {
     }
 
     private void applyActiveFinFilter(String lq, Map<Integer, Set<String>> dropFilters) {
-        rowSorter.setRowFilter(new RowFilter<>() {
+        rowSorter.setRowFilter(new RowFilter<LineItemTableModel, Integer>() {
             @Override
             public boolean include(Entry<? extends LineItemTableModel, ? extends Integer> e) {
                 return FilterSupport.passesDropFilter(e, dropFilters)
@@ -592,7 +605,7 @@ public class LineItemPanel extends JPanel {
         StringBuilder order = new StringBuilder();
         StringBuilder vis   = new StringBuilder();
         for (ColumnDef cd : model.columnDefs()) {
-            if (!order.isEmpty()) { order.append('\n'); vis.append('\n'); }
+            if (order.length() > 0) { order.append('\n'); vis.append('\n'); }
             order.append(cd.key.replace('\t', '|'));
             vis.append(cd.isVisible() ? '1' : '0');
         }
@@ -648,14 +661,14 @@ public class LineItemPanel extends JPanel {
     private void hideEmptyColumns() {
         int rowCount = lineItemTable.getRowCount();
         if (rowCount == 0) return;
-        List<ColumnDef> visibleDefs = model.columnDefs().stream().filter(ColumnDef::isVisible).toList();
+        List<ColumnDef> visibleDefs = model.columnDefs().stream().filter(ColumnDef::isVisible).collect(Collectors.toList());
         boolean changed = false;
         for (int modelCol = 0; modelCol < visibleDefs.size(); modelCol++) {
             boolean hasValue = false;
             for (int viewRow = 0; viewRow < rowCount; viewRow++) {
                 int modelRow = lineItemTable.convertRowIndexToModel(viewRow);
                 Object val = lineItemTableModel.getValueAt(modelRow, modelCol);
-                if (val != null && !val.toString().isBlank()) { hasValue = true; break; }
+                if (val != null && !val.toString().trim().isEmpty()) { hasValue = true; break; }
             }
             if (!hasValue) { visibleDefs.get(modelCol).setVisible(false); changed = true; }
         }
@@ -667,7 +680,7 @@ public class LineItemPanel extends JPanel {
     public void rebuildPositionTable() {
         List<ColumnDef> activeDefs = model.columnDefs();
         List<Map<String, String>> activeRows = model.getRowData();
-        List<ColumnDef> visible = activeDefs.stream().filter(ColumnDef::isVisible).toList();
+        List<ColumnDef> visible = activeDefs.stream().filter(ColumnDef::isVisible).collect(Collectors.toList());
         lineItemTableModel.update(visible);
         configureTableColumns(visible);
         TableColumnModel tcm = lineItemTable.getColumnModel();

@@ -22,6 +22,7 @@ import com.prowidesoftware.swift.model.Tag;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * One row in the entry table: a line item of a statement, i.e. one occurrence of the
@@ -32,12 +33,47 @@ import java.util.Map;
  * {@code data} is mutable so that synthetic columns (MT type, file, entry type)
  * can be added after parsing.
  */
-public record LineItem(
-        Map<String, String> data,
-        SwiftTagListBlock sequence,
-        SwiftTagListBlock parentContext,
-        SequenceNames names
-) {
+public final class LineItem {
+    private final Map<String, String> data;
+    private final SwiftTagListBlock sequence;
+    private final SwiftTagListBlock parentContext;
+    private final SequenceNames names;
+
+    public LineItem(Map<String, String> data,
+            SwiftTagListBlock sequence,
+            SwiftTagListBlock parentContext,
+            SequenceNames names) {
+        this.data = data;
+        this.sequence = sequence;
+        this.parentContext = parentContext;
+        this.names = names;
+    }
+
+    public Map<String, String> data() { return data; }
+    public SwiftTagListBlock sequence() { return sequence; }
+    public SwiftTagListBlock parentContext() { return parentContext; }
+    public SequenceNames names() { return names; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof LineItem)) return false;
+        LineItem other = (LineItem) o;
+        return Objects.equals(data, other.data) && Objects.equals(sequence, other.sequence)
+                && Objects.equals(parentContext, other.parentContext) && Objects.equals(names, other.names);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(data, sequence, parentContext, names);
+    }
+
+    @Override
+    public String toString() {
+        return "LineItem[data=" + data + ", sequence=" + sequence
+                + ", parentContext=" + parentContext + ", names=" + names + "]";
+    }
+
     public String getValue(String key) {
         return data.getOrDefault(key, "");
     }

@@ -35,7 +35,7 @@ final class LineItemPanelModel {
     static final String MT_COL_LABEL       = "MT";
 
     /** Metadata columns pinned to the front of the table, in display order (MT leftmost). */
-    private static final List<String> PINNED_FRONT_KEYS = List.of(MT_COL_KEY);
+    private static final List<String> PINNED_FRONT_KEYS = Collections.singletonList(MT_COL_KEY);
 
     // ── State ──────────────────────────────────────────────────────────────
     private final List<SwiftMessage> messages = new ArrayList<>();
@@ -49,8 +49,6 @@ final class LineItemPanelModel {
 
     // ── Public accessors ───────────────────────────────────────────────────
     public List<SwiftMessage> getLoadedMessages() { return Collections.unmodifiableList(messages); }
-    public List<ColumnDef>    getColumnDefs()     { return Collections.unmodifiableList(allColumnDefs); }
-
     // ── Bulk load ──────────────────────────────────────────────────────────
     public void clear() {
         messages.clear();
@@ -83,10 +81,10 @@ final class LineItemPanelModel {
      */
     static List<LineItem> parseAndDecorate(SwiftMessage msg, Set<String> knownKeys, List<ColumnDef> outCols) {
         SwiftTagListBlock b4 = msg.raw().getSwiftMessage().getBlock4();
-        if (b4 == null || b4.getTags().isEmpty()) return List.of();
+        if (b4 == null || b4.getTags().isEmpty()) return Collections.emptyList();
 
         String rowSeq = detectRowSequence(msg.raw());
-        if (rowSeq == null) return List.of();   // message type not supported
+        if (rowSeq == null) return Collections.emptyList();   // message type not supported
         MtParser parser = new MtParser(rowSeq);
         parser.parse(msg.raw());
         List<LineItem> newLineItems = parser.getLineItems();
@@ -139,7 +137,7 @@ final class LineItemPanelModel {
     }
 
     public List<Map<String, String>> getRowData() {
-        return new AbstractList<>() {
+        return new AbstractList<Map<String, String>>() {
             @Override public Map<String, String> get(int i) { return allLineItems.get(i).data(); }
             @Override public int size()                      { return allLineItems.size(); }
         };
@@ -173,13 +171,13 @@ final class LineItemPanelModel {
     // ── Static helpers ─────────────────────────────────────────────────────
 
     /** Message types without a repeating line item: the whole message is shown as one row. */
-    private static final Set<String> WHOLE_MESSAGE_TYPES = Set.of(
-        "509", "514", "515", "516", "517", "518", "527",
+    private static final Set<String> WHOLE_MESSAGE_TYPES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        "502", "509", "514","515", "516", "517", "518", "527",
         "540", "541", "542", "543", "544", "545", "546", "547", "548",
-        "558", "565", "566", "568", "578");
+        "558", "565", "566", "568", "578")));
 
     /** Statement types shown as one row per line item. */
-    private static final List<String> STATEMENT_TYPES = List.of("530", "535", "536", "537", "564", "567", "569", "940", "950");
+    private static final List<String> STATEMENT_TYPES = Collections.unmodifiableList(Arrays.asList("530", "535", "536", "537", "564", "567", "569", "940", "950"));
 
     /** All message types that can be displayed, sorted. */
     static List<String> supportedTypes() {
