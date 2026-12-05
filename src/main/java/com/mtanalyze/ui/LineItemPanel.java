@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.SwiftMessage;
 
@@ -85,8 +87,8 @@ public class LineItemPanel extends JPanel {
     }
 
 
-    private static final String TOOLTIP_WRAP_MULTI  = "Entries: multi-line – Click to switch to single-line";
-    private static final String TOOLTIP_WRAP_SINGLE = "Entries: single-line – Click to switch to multi-line";
+    private static final String TOOLTIP_WRAP_MULTI  = tr("entries.wrap.multi");
+    private static final String TOOLTIP_WRAP_SINGLE = tr("entries.wrap.single");
 
 
 
@@ -152,21 +154,21 @@ public class LineItemPanel extends JPanel {
     /** Returns the scrollable entries panel to be embedded in the main layout. */
     public JPanel buildContentPanel() {
         finSearchField = new JTextField(16);
-        finSearchField.setToolTipText("Search all columns (min. 3 characters)");
+        finSearchField.setToolTipText(tr("search.tooltip"));
         finMatchLabel = FilterSupport.makeMatchLabel();
         finClearBtn   = FilterSupport.makeClearButton(finSearchField);
 
         finPrevBtn = new JButton("▲");
         finPrevBtn.setMargin(new Insets(1, 4, 1, 4));
         finPrevBtn.setFont(finPrevBtn.getFont().deriveFont(11f));
-        finPrevBtn.setToolTipText("Previous match");
+        finPrevBtn.setToolTipText(tr("search.prev"));
         finPrevBtn.setEnabled(false);
         finPrevBtn.addActionListener(e -> navigateFinMatch(-1));
 
         finNextBtn = new JButton("▼");
         finNextBtn.setMargin(new Insets(1, 4, 1, 4));
         finNextBtn.setFont(finNextBtn.getFont().deriveFont(11f));
-        finNextBtn.setToolTipText("Next match");
+        finNextBtn.setToolTipText(tr("search.next"));
         finNextBtn.setEnabled(false);
         finNextBtn.addActionListener(e -> navigateFinMatch(+1));
 
@@ -263,7 +265,7 @@ public class LineItemPanel extends JPanel {
                 super.paintComponent(g);
                 if (!model.allLineItems().isEmpty()) return;
                 PanelDecor.paintHintLines(g, this,
-                    "Drop a SWIFT MT file here", "to load it into the Entries view");
+                    tr("entries.drop1"), tr("entries.drop2"));
             }
         };
     }
@@ -354,20 +356,20 @@ public class LineItemPanel extends JPanel {
         JPopupMenu popup = new JPopupMenu();
         FilterSupport.addSortMenuItems(popup, rowSorter, modelCol);
         popup.addSeparator();
-        JMenuItem moveFirst = new JMenuItem("Move to Start",  ToolbarIcons.menuMoveFirst());
+        JMenuItem moveFirst = new JMenuItem(tr("col.moveStart"),  ToolbarIcons.menuMoveFirst());
         moveFirst.addActionListener(ae -> {
             lineItemTable.getColumnModel().moveColumn(viewCol, 0);
             syncColumnOrder();
         });
         popup.add(moveFirst);
         popup.addSeparator();
-        JMenuItem hide = new JMenuItem("Hide Column",         ToolbarIcons.menuHideColumn());
+        JMenuItem hide = new JMenuItem(tr("col.hide"),         ToolbarIcons.menuHideColumn());
         hide.addActionListener(ae -> { cd.setVisible(false); rebuildPositionTable(); });
         popup.add(hide);
-        JMenuItem hideEmpty = new JMenuItem("Hide Empty Columns", ToolbarIcons.menuHideColumn());
+        JMenuItem hideEmpty = new JMenuItem(tr("col.hideEmpty"), ToolbarIcons.menuHideColumn());
         hideEmpty.addActionListener(ae -> hideEmptyColumns());
         popup.add(hideEmpty);
-        JMenuItem colChooserItem = new JMenuItem("Show/Hide Columns…", ToolbarIcons.menuShowColumns());
+        JMenuItem colChooserItem = new JMenuItem(tr("col.chooser"), ToolbarIcons.menuShowColumns());
         colChooserItem.addActionListener(ae -> ColumnChooser.show(
             SwingUtilities.getWindowAncestor(this), model.columnDefs(),
             this::saveColumnPrefs, this::rebuildPositionTable, dict));
@@ -382,11 +384,11 @@ public class LineItemPanel extends JPanel {
         // ── Clipboard ─────────────────────────────────────────────────────
         popup.add(makeCopyCellItem(viewRow, viewCol));
         popup.add(makeCopyTableItem());
-        JMenuItem appendItem = new JMenuItem("Paste", ToolbarIcons.menuPaste());
+        JMenuItem appendItem = new JMenuItem(tr("common.paste"), ToolbarIcons.menuPaste());
         appendItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
         appendItem.addActionListener(ae -> host.showAppendTextDialog());
         popup.add(appendItem);
-        JMenuItem appendFileItem = new JMenuItem("Append...", ToolbarIcons.menuAppendFile());
+        JMenuItem appendFileItem = new JMenuItem(tr("common.append"), ToolbarIcons.menuAppendFile());
         appendFileItem.addActionListener(ae -> host.appendFile());
         popup.add(appendFileItem);
 
@@ -395,7 +397,7 @@ public class LineItemPanel extends JPanel {
         ColumnDef hoveredCd = visibleColumnDefAt(viewCol);
         LineItem rowLineItem = model.getLineItemForRow(modelRow);
         if (hoveredCd != null && rowLineItem != null) {
-            JMenuItem showInDetail = new JMenuItem("Goto Tag", ToolbarIcons.menuSelectDetail());
+            JMenuItem showInDetail = new JMenuItem(tr("row.gotoTag"), ToolbarIcons.menuSelectDetail());
             showInDetail.addActionListener(ae -> host.focusDetailTag(rowLineItem, hoveredCd));
             popup.add(showInDetail);
         }
@@ -406,8 +408,8 @@ public class LineItemPanel extends JPanel {
         }
 
         popup.addSeparator();
-        JMenuItem maskItem = new JMenuItem("Mask Amounts (19x, 36x)");
-        maskItem.setToolTipText("Replace every digit in the fields 19x and 36x of all messages in this tab with 9");
+        JMenuItem maskItem = new JMenuItem(tr("row.mask"));
+        maskItem.setToolTipText(tr("row.mask.tooltip"));
         maskItem.addActionListener(ae -> host.maskAmounts());
         popup.add(maskItem);
 
@@ -417,7 +419,7 @@ public class LineItemPanel extends JPanel {
 
         // ── Search & Filter ───────────────────────────────────────────────
         popup.addSeparator();
-        JMenuItem clearFiltersItem = new JMenuItem("Clear All Filters", ToolbarIcons.menuFilterClear());
+        JMenuItem clearFiltersItem = new JMenuItem(tr("row.clearFilters"), ToolbarIcons.menuFilterClear());
         clearFiltersItem.addActionListener(ae -> clearAllFilters());
         popup.add(clearFiltersItem);
 
@@ -425,7 +427,7 @@ public class LineItemPanel extends JPanel {
     }
 
     private JCheckBoxMenuItem makeMultilineRowItem() {
-        JCheckBoxMenuItem item = new JCheckBoxMenuItem("Multi-line Rows");
+        JCheckBoxMenuItem item = new JCheckBoxMenuItem(tr("row.multiline"));
         item.setSelected(!singleLineMode);
         item.addActionListener(ae -> {
             singleLineMode = !singleLineMode;
@@ -440,22 +442,22 @@ public class LineItemPanel extends JPanel {
     private void addShowInEditorMenuItem(JPopupMenu popup, int modelRow) {
         String path = getRowValue(modelRow, LineItemPanelModel.FILE_COL_KEY);
         if (path.isEmpty()) return;
-        JMenuItem item = new JMenuItem("View Source", ToolbarIcons.menuViewSource());
+        JMenuItem item = new JMenuItem(tr("row.viewSource"), ToolbarIcons.menuViewSource());
         item.addActionListener(ae -> host.switchDetailCard(DETAIL_CARD_EDITOR));
         popup.add(item);
     }
 
     private JMenuItem makeIsoDocItem(String mtVal) {
         String mtNum = mtVal.substring(2);
-        JMenuItem item = new JMenuItem("Lookup ISO 15022 Doku (" + mtVal + ")", ToolbarIcons.menuIsoDoc());
+        JMenuItem item = new JMenuItem(tr("row.isoDoc", mtVal), ToolbarIcons.menuIsoDoc());
         item.addActionListener(ae -> {
             try {
                 Desktop.getDesktop().browse(new URI(
                     "https://www.iso20022.org/15022/uhb/finmt" + mtNum.toLowerCase() + ".htm"));
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this,
-                    "Browser could not be opened:\n" + ex.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
+                    tr("browser.error", ex.getMessage()),
+                    tr("common.error"), JOptionPane.ERROR_MESSAGE);
             }
         });
         return item;
@@ -470,20 +472,20 @@ public class LineItemPanel extends JPanel {
     // -----------------------------------------------------------------------
 
     private JMenuItem makeCopyCellItem(int viewRow, int viewCol) {
-        JMenuItem item = new JMenuItem("Copy", ToolbarIcons.menuCopy());
+        JMenuItem item = new JMenuItem(tr("common.copy"), ToolbarIcons.menuCopy());
         item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
         item.addActionListener(ae -> {
             Object value = lineItemTable.getValueAt(viewRow, viewCol);
             String text  = value != null ? value.toString() : "";
             Toolkit.getDefaultToolkit().getSystemClipboard()
                    .setContents(new StringSelection(text), null);
-            host.setStatus("Cell value copied to clipboard.");
+            host.setStatus(tr("status.cellCopied"));
         });
         return item;
     }
 
     private JMenuItem makeCopyTableItem() {
-        JMenuItem item = new JMenuItem("Copy Table", ToolbarIcons.menuCopyTable());
+        JMenuItem item = new JMenuItem(tr("common.copyTable"), ToolbarIcons.menuCopyTable());
         item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_T,
             Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
         item.addActionListener(ae -> host.copyTable(lineItemTable));
@@ -544,8 +546,8 @@ public class LineItemPanel extends JPanel {
         setFinNavEnabled(n > 0 && !lq.isEmpty());
         if (finMatchLabel != null) {
             finMatchLabel.setText(n == 0
-                ? "<html><font color='red'>No matches</font></html>"
-                : n + " matches");
+                ? "<html><font color='red'>" + tr("search.noMatches") + "</font></html>"
+                : tr("search.matches", n));
         }
     }
 
@@ -879,7 +881,7 @@ public class LineItemPanel extends JPanel {
                                                   HintDictionary dict) {
             if (value.isEmpty()) return null;
             int modelRow = table.convertRowIndexToModel(viewRow);
-            int compIdx = indexOfColumn(table, "Component");
+            int compIdx = indexOfColumn(table, tr("tag.col.component"));
             if (compIdx >= 0) {
                 Object comp = table.getModel().getValueAt(modelRow, compIdx);
                 if (comp != null && !comp.toString().isEmpty()) {
@@ -887,7 +889,7 @@ public class LineItemPanel extends JPanel {
                     if (desc != null) return desc;
                 }
             }
-            int qualIdx = indexOfColumn(table, "Qualifier");
+            int qualIdx = indexOfColumn(table, tr("tag.col.qualifier"));
             if (qualIdx < 0) return null;
             Object qual = table.getModel().getValueAt(modelRow, qualIdx);
             if (qual == null || qual.toString().isEmpty()) return null;

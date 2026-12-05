@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.ui.view.NotificationPanel;
 import com.mtanalyze.ui.view.SourcePanel;
 import com.mtanalyze.ui.view.TagView;
@@ -30,8 +32,8 @@ class DetailPanelController {
     static final String NOTIFICATIONS = "notifications";
 
     private static final int    MIN_WIDTH           = 380;
-    private static final String LABEL_NOTIFICATIONS = "Notifications";
-    private static final String LABEL_SOURCE        = "Source";
+    private static final String LABEL_NOTIFICATIONS = tr("detail.notifications");
+    private static final String LABEL_SOURCE        = tr("detail.source");
 
     private final TagView                    tagPanel;
     private final BiConsumer<Boolean,Boolean> onMenuSync;
@@ -81,7 +83,7 @@ class DetailPanelController {
 
     JPanel buildDetailBar() {
         notifBtn   = new ToolWindowButton(LABEL_NOTIFICATIONS, ToolbarIcons.notificationIcon());
-        tagBtn     = new ToolWindowButton("Tags",              ToolbarIcons.tagsIcon());
+        tagBtn     = new ToolWindowButton(tr("detail.tags"),              ToolbarIcons.tagsIcon());
         editorBtn  = new ToolWindowButton(LABEL_SOURCE,        ToolbarIcons.sourceIcon());
         notifBtn  .setSelected(false);
         tagBtn    .setSelected(false);

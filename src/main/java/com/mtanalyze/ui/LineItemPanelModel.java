@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.SwiftMessage;
 import com.mtanalyze.parser.MtParser;
@@ -99,7 +101,7 @@ final class LineItemPanelModel {
         }
         String fileLabel = fileLabel(msg);
         if (fileLabel != null) {
-            if (knownKeys.add(FILE_COL_KEY)) outCols.add(new ColumnDef("", "_FILE_", "", 1, "File"));
+            if (knownKeys.add(FILE_COL_KEY)) outCols.add(new ColumnDef("", "_FILE_", "", 1, tr("header.file")));
             newLineItems.forEach(e -> e.data().put(FILE_COL_KEY, fileLabel));
         }
         newLineItems.forEach(msg::addLineItem);

@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.model.SwiftMessage;
 import com.prowidesoftware.swift.io.RJEReader;
 import com.prowidesoftware.swift.model.mt.AbstractMT;
@@ -26,6 +28,9 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -51,19 +56,47 @@ final class RjeImporter {
         return read(new StringReader(text), null, maxEntries);
     }
 
+    /** Direction of a message seen from the own institution. */
+    enum Direction {
+        INPUT("direction.input"), OUTPUT("direction.output");
+
+        private final String key;
+
+        Direction(String key) { this.key = key; }
+
+        @Override public String toString() { return tr(key); }
+    }
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyMMdd");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
+
     /**
      * Wraps a bare Block 4 (optionally still enclosed in {@code {4:} ... {@code -}}) into a complete
      * message with a synthetic header built from the given BICs.
+     * <p>
+     * An input message carries the sender in Block 1 and the receiver in Block 2
+     * ({@code {2:I536RECEIVERXXXXN}}). An output message carries the receiver in Block 1 and the
+     * sender in the message input reference (MIR) of Block 2, stamped with the current date and time
+     * ({@code {2:O536HHMMYYMMDDSENDERXXXXX0000000000YYMMDDHHMMN}}).
      */
-    static String wrapBlock4(String text, String mtType, String sender, String receiver) {
+    static String wrapBlock4(String text, String mtType, String sender, String receiver, Direction direction) {
         StringBuilder body = new StringBuilder();
         for (String line : text.split("\r?\n")) body.append(line.trim()).append('\n');
         String b4 = body.toString().trim();
         if (b4.startsWith("{4:")) b4 = b4.substring(3).trim();
         if (b4.endsWith("-}")) b4 = b4.substring(0, b4.length() - 2).trim();
-        return "{1:F01" + padBic(sender) + "0000000000}"
-             + "{2:I" + mtType + padBic(receiver) + "N}"
-             + "{4:" + '\n' + b4 + '\n' + "-}";
+        String header;
+        if (direction == Direction.OUTPUT) {
+            LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());   // FIN headers carry local time
+            String date = DATE.format(now);
+            String time = TIME.format(now);
+            header = "{1:F01" + padBic(receiver) + "0000000000}"
+                   + "{2:O" + mtType + time + date + padBic(sender) + "0000000000" + date + time + "N}";
+        } else {
+            header = "{1:F01" + padBic(sender) + "0000000000}"
+                   + "{2:I" + mtType + padBic(receiver) + "N}";
+        }
+        return header + "{4:" + '\n' + b4 + '\n' + "-}";
     }
 
     /**
@@ -105,7 +138,7 @@ final class RjeImporter {
             int rows = LineItemPanelModel.parseAndDecorate(msg, batch.knownKeys, batch.columnDefs).size();
             if (rows == 0) {
                 batch.errors++;
-                batch.prowideLog.add("[WARNING] " + msg.mtType() + " skipped: unsupported message type or empty block 4");
+                batch.prowideLog.add("[WARNING] " + tr("import.skipped", msg.mtType()));
                 return;
             }
             batch.messages.add(msg);

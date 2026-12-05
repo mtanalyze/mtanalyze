@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui.view;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.LineItemListener;
 import com.mtanalyze.model.SwiftMessage;
@@ -83,8 +85,8 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
             private void showPopup(MouseEvent e) {
                 int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
                 boolean hasSel = textPane.getSelectedText() != null && !textPane.getSelectedText().isEmpty();
-                JMenuItem copyItem      = new JMenuItem("Copy");
-                JMenuItem selectAllItem = new JMenuItem("Select All");
+                JMenuItem copyItem      = new JMenuItem(tr("common.copy"));
+                JMenuItem selectAllItem = new JMenuItem(tr("common.selectAll"));
                 copyItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, menuMask));
                 selectAllItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_A, menuMask));
                 copyItem.setEnabled(hasSel);
@@ -100,7 +102,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
 
         // ── Search bar ────────────────────────────────────────────────────
         searchField = new JTextField(18);
-        searchField.putClientProperty("JTextField.placeholderText", "Search…");
+        searchField.putClientProperty("JTextField.placeholderText", tr("source.search"));
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e)  { SwingUtilities.invokeLater(() -> runSearch(true)); }
             @Override public void removeUpdate(DocumentEvent e)  { SwingUtilities.invokeLater(() -> runSearch(true)); }
@@ -108,8 +110,8 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
         });
         searchField.addActionListener(e -> navigateNext());
 
-        prevBtn = makeNavBtn("▲", "Previous match (Shift+Enter)");
-        nextBtn = makeNavBtn("▼", "Next match (Enter)");
+        prevBtn = makeNavBtn("▲", tr("source.prev"));
+        nextBtn = makeNavBtn("▼", tr("source.next"));
         prevBtn.addActionListener(e -> navigatePrev());
         nextBtn.addActionListener(e -> navigateNext());
         prevBtn.setEnabled(false);

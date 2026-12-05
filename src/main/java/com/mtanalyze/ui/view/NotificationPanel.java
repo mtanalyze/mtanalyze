@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui.view;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -59,7 +61,7 @@ public class NotificationPanel extends RoundedPanel {
         setBorder(new EmptyBorder(8, 8, 8, 8));
 
         // ── Clear-all button (used by the outer wrapper's title bar) ────────
-        clearAllBtn = new JButton("Clear all");
+        clearAllBtn = new JButton(tr("notifications.clearAll"));
         clearAllBtn.setFocusPainted(false);
         clearAllBtn.setBorderPainted(false);
         clearAllBtn.setContentAreaFilled(false);
@@ -69,7 +71,7 @@ public class NotificationPanel extends RoundedPanel {
         clearAllBtn.addActionListener(e -> clearAll());
 
         // ── Empty state ──────────────────────────────────────────────────────
-        emptyLabel = new JLabel("No notifications", SwingConstants.CENTER);
+        emptyLabel = new JLabel(tr("notifications.empty"), SwingConstants.CENTER);
         emptyLabel.setForeground(UIManager.getColor(DISABLED_FG));
         emptyLabel.setFont(emptyLabel.getFont().deriveFont(Font.PLAIN, 12f));
 

@@ -1,5 +1,7 @@
 # MT Analyze
 
+**English** | [Deutsch](README.de.md)
+
 [![Release Build](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml/badge.svg)](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/com.mtanalyze/mtanalyze)](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=mtanalyze_mtanalyze2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=mtanalyze_mtanalyze2)
@@ -15,7 +17,10 @@ An open-source desktop tool for viewing SWIFT MT files.
 - **Field meaning at a glance** — tooltips explain tags, qualifiers, components and qualifier values with the ISO 15022 description.
 - **Filters** — dropdown value lists per column.
 - **Detail panel** — Tags and Components of the selected line item, Source text, and a Notifications log.
-- **Mask amounts and quantities** — replace every digit in the fields 19x and 36x with 9, for example to share test data.
+- **SWIFT files with or without header** — open or drop SWIFT files with header, or paste a SWIFT file without header: its header is created from the message type, the direction (input or output) and the sender and receiver BICs, picked from a BIC list kept in Settings.
+- **Copy to Excel** — copy the visible table tab-separated, with numbers in the decimal separator of your Excel.
+- **Mask amounts and quantities** — replace every digit in the fields 19x and 36x of all messages in a tab with 9, for example to share test data.
+- **English and German** — choose the language of the user interface in Settings.
 
 ---
 
@@ -84,20 +89,6 @@ mvn -P owasp verify -Dnvd.api.key=<your-key>
 ```
 
 The report is written to `target/dependency-check-report.html`.
-
----
-
-## Use it from Maven Central
-
-MT Analyze is published on [Maven Central](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze) — GPG-signed and validated by Sonatype's Central Publisher, so you can pull the jar straight from Central instead of trusting a random download link. The latest version on Central is 1.2.0, which requires Java 17. For a Java 8 jar, download v1.0.13 from [Releases](https://github.com/mtanalyze/mtanalyze/releases).
-
-```bash
-mvn org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy \
-  -Dartifact=com.mtanalyze:mtanalyze:1.2.0:jar:all \
-  -DoutputDirectory=.
-
-java -jar mtanalyze-1.2.0-all.jar
-```
 
 ---
 

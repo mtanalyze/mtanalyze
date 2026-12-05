@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 
 import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.LineItemListener;
@@ -50,13 +52,11 @@ import java.util.stream.Collectors;
  */
 public class MtAnalyzeFrame extends JFrame {
 
-    private static final String MSG_SINGULAR = " message";
-    private static final String MSG_PLURAL   = " messages";
     private static final String APP_NAME                 = "MT Analyze";
     private static final String GITHUB_URL               = "https://github.com/mtanalyze/mtanalyze";
     private static final String DEVELOPER_URL            = "https://www.linkedin.com/in/ralfschwarz/";
-    private static final String MENU_PASTE              = "Paste";
-    private static final String UNTITLED                = "Untitled";
+    private static final String MENU_PASTE              = tr("common.paste");
+    private static final String UNTITLED                = tr("common.untitled");
 
     // -----------------------------------------------------------------------
     // Shared services (one instance for the whole window, used by every tab)
@@ -74,6 +74,8 @@ public class MtAnalyzeFrame extends JFrame {
     private final List<LineItemTab>  openTabs = new ArrayList<>();
     private int                   untitledCounter = 0;
     private int                   tabIdSeq        = 0;
+    /** Direction chosen for the last pasted Block 4, preselected for the next one. */
+    private RjeImporter.Direction lastPasteDirection = RjeImporter.Direction.INPUT;
 
     // UI fields – shared window chrome
     // -----------------------------------------------------------------------
@@ -99,7 +101,7 @@ public class MtAnalyzeFrame extends JFrame {
     private JRadioButtonMenuItem menuSource;
     private JRadioButtonMenuItem menuComponents;
 
-    private static final String ERROR_TITLE         = "Error";
+    private static final String ERROR_TITLE         = tr("common.error");
 
     // -----------------------------------------------------------------------
     // Constructor / UI setup
@@ -162,6 +164,7 @@ public class MtAnalyzeFrame extends JFrame {
                 config::getDefaultSenderBic, config::getDefaultReceiverBic,
                 config::getBicList,
                 config::getCopyFormat,
+                config::getLanguage,
                 config::saveSettings)));
     }
 
@@ -171,8 +174,8 @@ public class MtAnalyzeFrame extends JFrame {
             JTextField tf = (JTextField) fo;
             boolean hasSel = tf.getSelectedText() != null && !tf.getSelectedText().isEmpty();
             int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
-            JMenuItem copyItem  = new JMenuItem("Copy",  ToolbarIcons.menuCopy());
-            JMenuItem cutItem   = new JMenuItem("Cut");
+            JMenuItem copyItem  = new JMenuItem(tr("common.copy"),  ToolbarIcons.menuCopy());
+            JMenuItem cutItem   = new JMenuItem(tr("common.cut"));
             JMenuItem pasteItem = new JMenuItem(MENU_PASTE, ToolbarIcons.menuPaste());
             copyItem .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_C, menuMask));
             cutItem  .setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_X, menuMask));
@@ -199,7 +202,7 @@ public class MtAnalyzeFrame extends JFrame {
             pasteItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_V, menuMask));
             pasteItem.addActionListener(e -> t.showAppendTextDialog());
             menu.add(pasteItem);
-            JMenuItem appendItem = new JMenuItem("Append...", ToolbarIcons.menuAppendFile());
+            JMenuItem appendItem = new JMenuItem(tr("common.append"), ToolbarIcons.menuAppendFile());
             appendItem.addActionListener(e -> onAppendFile());
             menu.add(appendItem);
         } else {
@@ -254,7 +257,7 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private void setupStatusBar() {
-        statusLabel = new JLabel("Ready. Please open a SWIFT MT file (Ctrl+O).");
+        statusLabel = new JLabel(tr("status.ready"));
         statusLabel.setBorder(new EmptyBorder(2, 8, 2, 8));
     }
 
@@ -309,11 +312,11 @@ public class MtAnalyzeFrame extends JFrame {
     private void assembleMainLayout() {
         tabs = new JTabbedPane();
         tabs.putClientProperty("JTabbedPane.tabClosable", true);
-        tabs.putClientProperty("JTabbedPane.tabCloseToolTipText", "Close tab");
+        tabs.putClientProperty("JTabbedPane.tabCloseToolTipText", tr("tab.close.tooltip"));
         tabs.putClientProperty("JTabbedPane.tabCloseCallback", (IntConsumer) this::closeTab);
         JButton newTabBtn = new JButton("+");
         newTabBtn.setMargin(new Insets(1, 6, 1, 6));
-        newTabBtn.setToolTipText("New Tab (Ctrl+N)");
+        newTabBtn.setToolTipText(tr("tab.new.tooltip"));
         newTabBtn.addActionListener(e -> openNewTab());
         tabs.putClientProperty("JTabbedPane.trailingComponent", newTabBtn);
         tabs.addChangeListener(e -> onActiveTabChanged());
@@ -371,7 +374,7 @@ public class MtAnalyzeFrame extends JFrame {
         JFileChooser fc = FileChoosers.create();
         fc.setDialogTitle(title);
         fc.setFileFilter(new FileNameExtensionFilter(
-            "RJE Files (*.rje, *.txt)",
+            tr("file.filter"),
             "rje", "txt"));
         fc.setAcceptAllFileFilterUsed(true);
         return restoreLastDir(fc);
@@ -389,7 +392,7 @@ public class MtAnalyzeFrame extends JFrame {
     // -----------------------------------------------------------------------
 
     private void onOpenFile() {
-        JFileChooser fc = createSwiftFileChooser("Open RJE File");
+        JFileChooser fc = createSwiftFileChooser(tr("file.open.title"));
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         File file = fc.getSelectedFile();
         openNewTab().loadFile(file);
@@ -398,7 +401,7 @@ public class MtAnalyzeFrame extends JFrame {
     private void onAppendFile() {
         LineItemTab t = activeTab();
         if (t == null) return;
-        JFileChooser fc = createSwiftFileChooser("Append RJE File");
+        JFileChooser fc = createSwiftFileChooser(tr("file.append.title"));
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION)
             t.appendFile(fc.getSelectedFile());
     }
@@ -406,6 +409,11 @@ public class MtAnalyzeFrame extends JFrame {
     // -----------------------------------------------------------------------
     // About dialog / utilities
     // -----------------------------------------------------------------------
+    /** "1 message", "5 messages" in the language of the user interface. */
+    private static String messageCount(int n) {
+        return tr("common.messages", n);
+    }
+
     static String loadVersion() {
         try (InputStream in = MtAnalyzeFrame.class.getResourceAsStream("/version.properties")) {
             if (in != null) {
@@ -420,7 +428,7 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private void showAboutDialog() {
-        JDialog dlg = new JDialog(this, "About MT Analyze App", true);
+        JDialog dlg = new JDialog(this, tr("about.title"), true);
         dlg.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         dlg.setContentPane(buildAboutPanel());
         dlg.pack();
@@ -432,17 +440,17 @@ public class MtAnalyzeFrame extends JFrame {
         JPanel panel = createBackdropPanel();
 
         JLabel title   = aboutLabel(APP_NAME,                            22f, Font.BOLD,   BrandTheme.FG);
-        JLabel version = aboutLabel("Version " + loadVersion(),          12f, Font.PLAIN,  BrandTheme.SUB);
+        JLabel version = aboutLabel(tr("about.version", loadVersion()),          12f, Font.PLAIN,  BrandTheme.SUB);
         JLabel copy    = aboutLabel("© 2026 Ralf Michael Schwarz",           12f, Font.PLAIN,  BrandTheme.FG);
         JLabel devLink = linkLabel("<html><a href=''>linkedin.com/in/ralfschwarz</a></html>", DEVELOPER_URL);
-        JLabel license = aboutLabel("Licensed under the Apache License, Version 2.0",
+        JLabel license = aboutLabel(tr("about.license"),
                                                                          11f, Font.PLAIN,  BrandTheme.SUB);
-        JLabel depsHdr = aboutLabel("Uses open source components:",      11f, Font.PLAIN,  BrandTheme.SUB);
-        JLabel dep1    = aboutLabel("Prowide Core — SWIFT parsing (Apache License 2.0)",
+        JLabel depsHdr = aboutLabel(tr("about.deps"),      11f, Font.PLAIN,  BrandTheme.SUB);
+        JLabel dep1    = aboutLabel(tr("about.dep.prowide"),
                                                                          11f, Font.PLAIN,  BrandTheme.FG);
-        JLabel dep2    = aboutLabel("FlatLaf — Swing look and feel (Apache License 2.0)",
+        JLabel dep2    = aboutLabel(tr("about.dep.flatlaf"),
                                                                          11f, Font.PLAIN,  BrandTheme.FG);
-        JLabel swift   = aboutLabel("SWIFT is a trademark of S.W.I.F.T. SCRL. (www.swift.com)",
+        JLabel swift   = aboutLabel(tr("about.trademark"),
                                                                          10f, Font.ITALIC, BrandTheme.SUB);
 
         JLabel github = linkLabel("<html><a href=''>github.com/mtanalyze/mtanalyze</a></html>", GITHUB_URL);
@@ -559,6 +567,8 @@ public class MtAnalyzeFrame extends JFrame {
         System.setProperty("apple.awt.application.name", APP_NAME);
         System.setProperty("com.apple.mrj.application.apple.menu.about.name", APP_NAME);
         setDockIcon();
+        // Swing's own texts (OK / Cancel buttons, file chooser) in the language of the user interface
+        JComponent.setDefaultLocale(com.mtanalyze.util.I18n.locale());
         Preferences prefs = Preferences.userNodeForPackage(MtAnalyzeFrame.class);
         final String theme = prefs.get(PREF_THEME, THEME_DARK);
         SwingUtilities.invokeLater(() -> {
@@ -602,7 +612,7 @@ public class MtAnalyzeFrame extends JFrame {
         final List<LineItemListener> selectionListeners = new ArrayList<>();
 
         JTable focusedTable;
-        String statusText = "Ready. Please open a SWIFT MT file (Ctrl+O).";
+        String statusText = tr("status.ready");
         String title;
 
         LineItemTab() {
@@ -701,7 +711,7 @@ public class MtAnalyzeFrame extends JFrame {
         }
 
         private JMenuItem makeCopyCellItem(JTable table, int viewRow, int viewCol) {
-            JMenuItem item = new JMenuItem("Copy", ToolbarIcons.menuCopy());
+            JMenuItem item = new JMenuItem(tr("common.copy"), ToolbarIcons.menuCopy());
             item.addActionListener(ae -> copyCellToClipboard(table, viewRow, viewCol));
             return item;
         }
@@ -712,11 +722,11 @@ public class MtAnalyzeFrame extends JFrame {
             Toolkit.getDefaultToolkit()
                    .getSystemClipboard()
                    .setContents(new StringSelection(text), null);
-            if (statusLabel != null) statusLabel.setText("Cell value copied to clipboard.");
+            if (statusLabel != null) statusLabel.setText(tr("status.cellCopied"));
         }
 
         private JMenuItem makeCopyTableItem(JTable table) {
-            JMenuItem item = new JMenuItem("Copy Table", ToolbarIcons.menuCopyTable());
+            JMenuItem item = new JMenuItem(tr("common.copyTable"), ToolbarIcons.menuCopyTable());
             item.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_T,
                 Toolkit.getDefaultToolkit().getMenuShortcutKeyMask()));
             item.addActionListener(ae -> copyTableToClipboard(table));
@@ -728,19 +738,19 @@ public class MtAnalyzeFrame extends JFrame {
             Toolkit.getDefaultToolkit()
                    .getSystemClipboard()
                    .setContents(new StringSelection(tsv), null);
-            if (statusLabel != null) statusLabel.setText("Table copied to clipboard.");
+            if (statusLabel != null) statusLabel.setText(tr("status.tableCopied"));
         }
 
         private void warnLimitReached() {
             int max = config.getMaxEntries();
             JOptionPane.showMessageDialog(MtAnalyzeFrame.this,
-                    "Limit of " + max + " line items reached. Some line items were not loaded.",
-                    "Limit Reached", JOptionPane.WARNING_MESSAGE);
+                    tr("limit.message", max),
+                    tr("limit.title"), JOptionPane.WARNING_MESSAGE);
         }
 
         void onFileLoaded(ImportBatch batch, File file) {
             notifyProwideLog(batch);
-            if (batch.totalParsed == 0) { error("No valid SWIFT messages found."); return; }
+            if (batch.totalParsed == 0) { error(tr("load.noMessages")); return; }
             tagPanel.clear();
             lineItemPanel.clearSearch();
             lineItemPanel.loadBatch(batch.messages, batch.columnDefs);
@@ -748,9 +758,9 @@ public class MtAnalyzeFrame extends JFrame {
             lineItemPanel.rebuildPositionTable();
             selectFirstRow();
             int n = batch.totalParsed;
-            setStatus("Loaded: " + file.getAbsolutePath());
-            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.INFO, "File loaded",
-                file.getName() + " (" + n + (n == 1 ? MSG_SINGULAR : MSG_PLURAL) + ")");
+            setStatus(tr("load.status", file.getAbsolutePath()));
+            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.INFO, tr("load.notification"),
+                tr("load.detail", file.getName(), messageCount(n)));
             PREFS.put(PREF_LAST_FILE, file.getAbsolutePath());
             updateTitle(file.getName());
             notifyBatchErrors(batch.errors);
@@ -761,7 +771,7 @@ public class MtAnalyzeFrame extends JFrame {
             lineItemPanel.mergeBatch(batch.messages, batch.columnDefs);
             lineItemPanel.applyColumnPrefs();
             lineItemPanel.rebuildPositionTable();
-            setStatus("Appended: " + batch.totalParsed + (batch.totalParsed == 1 ? MSG_SINGULAR : MSG_PLURAL));
+            setStatus(tr("append.status", messageCount(batch.totalParsed)));
             notifyBatchErrors(batch.errors);
             notifyProwideLog(batch);
             if (batch.limitReached) warnLimitReached();
@@ -769,9 +779,9 @@ public class MtAnalyzeFrame extends JFrame {
 
         void onFileAppended(File file) {
             int total = lineItemPanel.getLoadedMessages().size();
-            setStatus("Appended: " + file.getAbsolutePath());
-            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.INFO, "File appended",
-                file.getName() + " (" + total + " messages total)");
+            setStatus(tr("append.status", file.getAbsolutePath()));
+            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.INFO, tr("append.notification"),
+                tr("append.detail", file.getName(), total));
         }
 
         /** Reads an RJE file into this tab. */
@@ -779,7 +789,7 @@ public class MtAnalyzeFrame extends JFrame {
             try {
                 onFileLoaded(RjeImporter.fromFile(file, config.getMaxEntries()), file);
             } catch (IOException ex) {
-                fileError("loading", ex);
+                fileError("error.loading", ex);
             }
         }
 
@@ -791,7 +801,7 @@ public class MtAnalyzeFrame extends JFrame {
                     return true;
                 }
             } catch (IOException ex) {
-                fileError("appending", ex);
+                fileError("error.appending", ex);
             }
             return false;
         }
@@ -806,7 +816,7 @@ public class MtAnalyzeFrame extends JFrame {
             if (!text.contains("{1:")) {
                 Block4Header header = promptBlock4Header();
                 if (header == null) return 0;
-                text = RjeImporter.wrapBlock4(text, header.mtType(), header.sender(), header.receiver());
+                text = RjeImporter.wrapBlock4(text, header.mtType(), header.sender(), header.receiver(), header.direction());
             }
             return finalizeAppend(RjeImporter.fromText(text, config.getMaxEntries()));
         }
@@ -815,35 +825,68 @@ public class MtAnalyzeFrame extends JFrame {
             private final String mtType;
             private final String sender;
             private final String receiver;
+            private final RjeImporter.Direction direction;
 
             private Block4Header(String mtType,
                     String sender,
-                    String receiver) {
+                    String receiver,
+                    RjeImporter.Direction direction) {
                 this.mtType = mtType;
                 this.sender = sender;
                 this.receiver = receiver;
+                this.direction = direction;
             }
 
             String mtType() { return mtType; }
             String sender() { return sender; }
             String receiver() { return receiver; }
+            RjeImporter.Direction direction() { return direction; }
         }
 
-        /** Asks for the message type and BICs of a pasted Block 4; the BICs default to the Settings. */
+        /** Asks for the message type, direction and BICs of a pasted Block 4; the BICs default to the Settings. */
         private Block4Header promptBlock4Header() {
             JComboBox<String> typeCombo = new JComboBox<>(LineItemPanelModel.supportedTypes().toArray(new String[0]));
             JComboBox<String> sender   = SettingsDialog.bicCombo(config.getBicList(), config.getDefaultSenderBic());
             JComboBox<String> receiver = SettingsDialog.bicCombo(config.getBicList(), config.getDefaultReceiverBic());
             JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-            form.add(new JLabel("Message type:")); form.add(typeCombo);
-            form.add(new JLabel("Sender BIC:"));   form.add(sender);
-            form.add(new JLabel("Receiver BIC:")); form.add(receiver);
+            JComboBox<RjeImporter.Direction> directionCombo = new JComboBox<>(RjeImporter.Direction.values());
+            directionCombo.setSelectedItem(lastPasteDirection);
+            // The default BICs are meant for an input message (own BIC sends): for an output message
+            // the roles are reversed, so sender and receiver swap places whenever the direction changes.
+            if (lastPasteDirection == RjeImporter.Direction.OUTPUT) swapBics(sender, receiver);
+            directionCombo.addItemListener(e -> {
+                if (e.getStateChange() == java.awt.event.ItemEvent.SELECTED) swapBics(sender, receiver);
+            });
+            form.add(new JLabel(tr("paste.type"))); form.add(typeCombo);
+            form.add(new JLabel(tr("paste.direction")));    form.add(directionCombo);
+            form.add(new JLabel(tr("paste.sender")));   form.add(sender);
+            form.add(new JLabel(tr("paste.receiver"))); form.add(receiver);
             int result = JOptionPane.showConfirmDialog(MtAnalyzeFrame.this,
-                    new Object[]{"Header for the pasted Block 4:", form},
-                    "Pasted Block 4", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+                    new Object[]{tr("paste.header"), form},
+                    tr("paste.title"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (result != JOptionPane.OK_OPTION) return null;
-            return new Block4Header((String) typeCombo.getSelectedItem(),
-                    SettingsDialog.comboText(sender), SettingsDialog.comboText(receiver));
+            lastPasteDirection = (RjeImporter.Direction) directionCombo.getSelectedItem();
+            String senderBic   = SettingsDialog.comboText(sender);
+            String receiverBic = SettingsDialog.comboText(receiver);
+            offerToAddBics(senderBic, receiverBic);
+            return new Block4Header((String) typeCombo.getSelectedItem(), senderBic, receiverBic, lastPasteDirection);
+        }
+
+        /** Swaps what the two BIC combos show, typed or selected. */
+        private void swapBics(JComboBox<String> sender, JComboBox<String> receiver) {
+            String s = SettingsDialog.comboText(sender);
+            sender.setSelectedItem(SettingsDialog.comboText(receiver));
+            receiver.setSelectedItem(s);
+        }
+
+        /** Offers to add typed BICs that are not in the BIC list of the Settings to that list. */
+        private void offerToAddBics(String... typed) {
+            List<String> list = config.getBicList();
+            List<String> added = SettingsDialog.newBics(list, typed);
+            if (added.isEmpty() || !SettingsDialog.confirmAddBics(MtAnalyzeFrame.this, added)) return;
+            List<String> all = new ArrayList<>(list);
+            all.addAll(added);
+            config.saveBicList(all);
         }
 
         private int finalizeAppend(ImportBatch batch) {
@@ -858,16 +901,17 @@ public class MtAnalyzeFrame extends JFrame {
             return 0;  // truly empty input – keep dialog open for retry
         }
 
-        void fileError(String verb, Exception ex) {
-            error("Error: " + ex.getMessage());
-            JOptionPane.showMessageDialog(MtAnalyzeFrame.this, "Error " + verb + " file:\n" + ex.getMessage(),
+        /** Reports a failed file operation; {@code messageKey} is the text of the dialog, e.g. {@code error.loading}. */
+        void fileError(String messageKey, Exception ex) {
+            error(tr("error.status", ex.getMessage()));
+            JOptionPane.showMessageDialog(MtAnalyzeFrame.this, tr(messageKey, ex.getMessage()),
                 ERROR_TITLE, JOptionPane.ERROR_MESSAGE);
         }
 
         private void notifyBatchErrors(int errors) {
             if (errors <= 0) return;
-            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.WARNING, "Parse errors",
-                errors + (errors == 1 ? " item" : " items") + " could not be parsed.");
+            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.WARNING, tr("parse.errors.title"),
+                tr("parse.errors.message", errors));
         }
 
         private void notifyProwideLog(ImportBatch batch) {
@@ -876,7 +920,7 @@ public class MtAnalyzeFrame extends JFrame {
             NotificationPanel.Type type = batch.prowideLog.stream()
                 .anyMatch(s -> s.startsWith("[SEVERE"))
                 ? NotificationPanel.Type.ERROR : NotificationPanel.Type.WARNING;
-            detailCtrl.notificationPanel().addNotification(type, "Parser log", body);
+            detailCtrl.notificationPanel().addNotification(type, tr("parser.log"), body);
             switchDetailCard(DetailPanelController.NOTIFICATIONS);
             detailCtrl.expandIfNeeded();
         }
@@ -956,14 +1000,17 @@ public class MtAnalyzeFrame extends JFrame {
         private void maskAmounts() {
             List<SwiftMessage> msgs = new ArrayList<>(lineItemPanel.getLoadedMessages());
             if (msgs.isEmpty()) return;
+            int answer = JOptionPane.showConfirmDialog(MtAnalyzeFrame.this,
+                    tr("mask.confirm.message", messageCount(msgs.size())),
+                    tr("mask.confirm.title"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (answer != JOptionPane.OK_OPTION) return;
             ImportBatch batch = RjeImporter.reparse(msgs, AmountMasker::mask, config.getMaxEntries());
             tagPanel.clear();
             lineItemPanel.loadBatch(batch.messages, batch.columnDefs);
             lineItemPanel.applyColumnPrefs();
             lineItemPanel.rebuildPositionTable();
             selectFirstRow();
-            setStatus("Masked amounts and quantities (19x, 36x) in " + batch.totalParsed
-                + (batch.totalParsed == 1 ? MSG_SINGULAR : MSG_PLURAL));
+            setStatus(tr("mask.status", messageCount(batch.totalParsed)));
             notifyBatchErrors(batch.errors);
             notifyProwideLog(batch);
         }

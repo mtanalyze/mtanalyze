@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui.view;
 
+import static com.mtanalyze.util.I18n.tr;
+
 
 import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.LineItemListener;
@@ -54,12 +56,12 @@ public class TagView extends RoundedPanel implements LineItemListener {
     private static final String MT_COL_KEY   = "\t_MT_\t\t1";
     private static final String FILE_COL_KEY = "\t_FILE_\t\t1";
     private static final String MT_COL_LABEL = "MT";
-    private static final String COL_SEQUENCE  = "Sequence";
-    private static final String COL_TAG       = "Tag";
-    private static final String COL_QUALIFIER = "Qualifier";
-    private static final String COL_VALUE     = "Value";
-    private static final String COL_COMPONENT = "Component";
-    private static final String LABEL_COMPONENTS            = "Components";
+    private static final String COL_SEQUENCE  = tr("tag.col.sequence");
+    private static final String COL_TAG       = tr("tag.col.tag");
+    private static final String COL_QUALIFIER = tr("tag.col.qualifier");
+    private static final String COL_VALUE     = tr("tag.col.value");
+    private static final String COL_COMPONENT = tr("tag.col.component");
+    private static final String LABEL_COMPONENTS            = tr("detail.components");
     private static final String PREF_DETAIL_COL_VIS_TV      = "detail_col_vis_tv";
     private static final String PREF_DETAIL_COL_VIS_COMP    = "detail_col_vis_comp";
 
@@ -172,7 +174,7 @@ public class TagView extends RoundedPanel implements LineItemListener {
         String mt = entry.getValue(MT_COL_KEY);
         String fn = entry.getValue(FILE_COL_KEY);
         if (!mt.isEmpty()) h.add(new String[]{MT_COL_LABEL, mt});
-        if (!fn.isEmpty()) h.add(new String[]{"File", fn});
+        if (!fn.isEmpty()) h.add(new String[]{tr("header.file"), fn});
         return h;
     }
 
