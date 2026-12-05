@@ -16,8 +16,12 @@
 package com.mtanalyze.ui;
 
 
+import com.mtanalyze.config.CopyFormat;
+
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -42,23 +46,26 @@ final class SettingsDialog {
         static final class SystemKeys {
             private final Supplier<String> getSender;
             private final Supplier<String> getReceiver;
-            private final Supplier<Integer> getMaxEntries;
+            private final Supplier<List<String>> getBics;
+            private final Supplier<CopyFormat> getCopyFormat;
             private final Saver save;
 
             SystemKeys(Supplier<String> getSender,
                     Supplier<String> getReceiver,
-                    Supplier<Integer> getMaxEntries,
+                    Supplier<List<String>> getBics,
+                    Supplier<CopyFormat> getCopyFormat,
                     Saver save) {
                 this.getSender = getSender;
                 this.getReceiver = getReceiver;
-                this.getMaxEntries = getMaxEntries;
+                this.getBics = getBics;
+                this.getCopyFormat = getCopyFormat;
                 this.save = save;
             }
         }
 
         @FunctionalInterface
         interface Saver {
-            void save(String sender, String receiver, int maxEntries);
+            void save(String sender, String receiver, List<String> bics, CopyFormat copyFormat);
         }
 
         static final class ThemeConfig {
@@ -71,17 +78,51 @@ final class SettingsDialog {
     }
 
     private static final class FormFields {
-        private final JTextField sender;
-        private final JTextField receiver;
-        private final JTextField maxEntries;
+        private final DefaultListModel<String> bics = new DefaultListModel<>();
+        private final JComboBox<String> sender;
+        private final JComboBox<String> receiver;
+        private final JComboBox<CopyFormat.DecimalSeparator> decimalSeparator =
+                new JComboBox<>(CopyFormat.DecimalSeparator.values());
 
-        private FormFields(JTextField sender,
-                JTextField receiver,
-                JTextField maxEntries) {
-            this.sender = sender;
-            this.receiver = receiver;
-            this.maxEntries = maxEntries;
+        private FormFields(List<String> bicList, String sender, String receiver, CopyFormat copyFormat) {
+            decimalSeparator.setSelectedItem(copyFormat.decimal());
+            for (String b : bicList) bics.addElement(b);
+            this.sender   = bicCombo(bicList, sender);
+            this.receiver = bicCombo(bicList, receiver);
         }
+
+        /** Shows the edited list in both combos, keeping what each one shows. */
+        void syncCombos() {
+            List<String> list = new ArrayList<>();
+            for (int i = 0; i < bics.size(); i++) list.add(bics.get(i));
+            refill(sender, list);
+            refill(receiver, list);
+        }
+
+        private static void refill(JComboBox<String> combo, List<String> list) {
+            String current = comboText(combo);
+            combo.removeAllItems();
+            combo.addItem("");
+            for (String b : list) combo.addItem(b);
+            combo.setSelectedItem(current);
+        }
+    }
+
+    /** An editable combo of the listed BICs; the empty entry stands for the default BIC. */
+    static JComboBox<String> bicCombo(List<String> bics, String selected) {
+        JComboBox<String> combo = new JComboBox<>();
+        combo.addItem("");
+        for (String b : bics) combo.addItem(b);
+        combo.setEditable(true);
+        combo.setSelectedItem(selected == null ? "" : selected);
+        combo.setPrototypeDisplayValue("XXXXXXXXXXXXXX");
+        return combo;
+    }
+
+    /** The text a {@link #bicCombo} shows, typed or selected, trimmed and upper-case. */
+    static String comboText(JComboBox<String> combo) {
+        Object v = combo.isEditable() ? combo.getEditor().getItem() : combo.getSelectedItem();
+        return v == null ? "" : v.toString().trim().toUpperCase(Locale.ROOT);
     }
 
     static void show(Frame owner, Preferences prefs, Config cfg) {
@@ -92,10 +133,8 @@ final class SettingsDialog {
         String currentTheme = prefs.get(MtAnalyzeFrame.PREF_THEME, MtAnalyzeFrame.THEME_DARK);
         JCheckBox darkModeCheck = new JCheckBox("Dark Mode", MtAnalyzeFrame.isDarkTheme(currentTheme));
 
-        FormFields fields = new FormFields(
-                new JTextField(cfg.system.getSender.get(), 14),
-                new JTextField(cfg.system.getReceiver.get(), 14),
-                new JTextField(String.valueOf(cfg.system.getMaxEntries.get()), 6));
+        FormFields fields = new FormFields(cfg.system.getBics.get(),
+                cfg.system.getSender.get(), cfg.system.getReceiver.get(), cfg.system.getCopyFormat.get());
 
         JButton ok     = new JButton("OK");
         JButton cancel = new JButton("Cancel");
@@ -114,14 +153,14 @@ final class SettingsDialog {
 
         dlg.getRootPane().setDefaultButton(ok);
         dlg.setLayout(new BorderLayout());
-        dlg.add(buildGeneralPanel(darkModeCheck, fields), BorderLayout.CENTER);
+        dlg.add(buildGeneralPanel(dlg, darkModeCheck, fields), BorderLayout.CENTER);
         dlg.add(buttons, BorderLayout.SOUTH);
         dlg.pack();
         dlg.setLocationRelativeTo(owner);
         dlg.setVisible(true);
     }
 
-    private static JPanel buildGeneralPanel(JCheckBox darkModeCheck, FormFields fields) {
+    private static JPanel buildGeneralPanel(JDialog dlg, JCheckBox darkModeCheck, FormFields fields) {
         FormPanel fp = new FormPanel();
         JPanel form = fp.panel;
         GridBagConstraints lc = fp.lc;
@@ -130,14 +169,64 @@ final class SettingsDialog {
         addSectionSeparator(form, 0, "Appearance");
         FormPanel.addRow(form, lc, fc, 1, "", darkModeCheck);
 
-        addSectionSeparator(form, 2, "Import Limits");
-        FormPanel.addRow(form, lc, fc, 3, "Max. entries:", fields.maxEntries);
+        addSectionSeparator(form, 2, "BICs");
+        lc.anchor = GridBagConstraints.NORTHWEST;
+        FormPanel.addRow(form, lc, fc, 3, "Sender / receiver:", buildBicListPanel(dlg, fields));
+        lc.anchor = GridBagConstraints.WEST;
 
         addSectionSeparator(form, 4, "Defaults for pasted Block 4");
         FormPanel.addRow(form, lc, fc, 5, "Sender BIC:",   fields.sender);
         FormPanel.addRow(form, lc, fc, 6, "Receiver BIC:", fields.receiver);
 
+        addSectionSeparator(form, 7, "Copy Table (Excel)");
+        FormPanel.addRow(form, lc, fc, 8, "Decimal separator:", fields.decimalSeparator);
+
         return form;
+    }
+
+    /** The editable BIC list: type a BIC and Add it, or select entries and Remove them. */
+    private static JPanel buildBicListPanel(JDialog dlg, FormFields fields) {
+        JList<String> list = new JList<>(fields.bics);
+        list.setVisibleRowCount(8);
+        JScrollPane scroll = new JScrollPane(list);
+
+        JTextField input = new JTextField(12);
+        JButton add    = new JButton("Add");
+        JButton remove = new JButton("Remove");
+        remove.setEnabled(false);
+        list.addListSelectionListener(e -> remove.setEnabled(!list.isSelectionEmpty()));
+
+        Runnable addBic = () -> {
+            String bic = input.getText().trim().toUpperCase(Locale.ROOT);
+            if (bic.isEmpty()) return;
+            String err = checkBic("BIC", bic);
+            if (err != null) {
+                JOptionPane.showMessageDialog(dlg, err, INVALID_INPUT, JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (!fields.bics.contains(bic)) fields.bics.addElement(bic);
+            list.setSelectedValue(bic, true);
+            input.setText("");
+            fields.syncCombos();
+        };
+        add.addActionListener(e -> addBic.run());
+        input.addActionListener(e -> addBic.run());   // Enter in the field adds instead of closing the dialog
+        remove.addActionListener(e -> {
+            for (String b : list.getSelectedValuesList()) fields.bics.removeElement(b);
+            fields.syncCombos();
+        });
+
+        JPanel inputRow = new JPanel(new BorderLayout(4, 0));
+        inputRow.add(input, BorderLayout.CENTER);
+        JPanel btns = new JPanel(new GridLayout(1, 2, 4, 0));
+        btns.add(add);
+        btns.add(remove);
+        inputRow.add(btns, BorderLayout.EAST);
+
+        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        panel.add(scroll, BorderLayout.CENTER);
+        panel.add(inputRow, BorderLayout.SOUTH);
+        return panel;
     }
 
     // -----------------------------------------------------------------------
@@ -145,32 +234,20 @@ final class SettingsDialog {
     // -----------------------------------------------------------------------
 
     private static boolean saveSettings(JDialog dlg, Config cfg, FormFields fields) {
-        String sender   = fields.sender.getText().trim().toUpperCase(Locale.ROOT);
-        String receiver = fields.receiver.getText().trim().toUpperCase(Locale.ROOT);
+        String sender   = comboText(fields.sender);
+        String receiver = comboText(fields.receiver);
 
         String bicError = validateBic(sender, receiver);
         if (bicError != null) {
             JOptionPane.showMessageDialog(dlg, bicError, INVALID_INPUT, JOptionPane.WARNING_MESSAGE);
             return false;
         }
-        Integer maxEntries = parsePositiveInt(fields.maxEntries.getText().trim());
-        if (maxEntries == null) {
-            JOptionPane.showMessageDialog(dlg, "Max. entries must be a positive whole number.",
-                    INVALID_INPUT, JOptionPane.WARNING_MESSAGE);
-            return false;
-        }
 
-        cfg.system.save.save(sender, receiver, maxEntries);
+        List<String> bics = new ArrayList<>();
+        for (int i = 0; i < fields.bics.size(); i++) bics.add(fields.bics.get(i));
+        CopyFormat copyFormat = new CopyFormat((CopyFormat.DecimalSeparator) fields.decimalSeparator.getSelectedItem());
+        cfg.system.save.save(sender, receiver, bics, copyFormat);
         return true;
-    }
-
-    private static Integer parsePositiveInt(String s) {
-        try {
-            int v = Integer.parseInt(s);
-            return v > 0 ? v : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     private static String validateBic(String sender, String receiver) {

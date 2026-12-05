@@ -4,7 +4,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/com.mtanalyze/mtanalyze)](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=mtanalyze_mtanalyze2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=mtanalyze_mtanalyze2)
 
-An open-source desktop tool for viewing SWIFT MT files. Load RJE files into one table of line items and see the ISO 15022 meaning of every field.
+An open-source desktop tool for viewing SWIFT MT files.
 
 ![MT Analyze screenshot](doc/images/gui.png)
 
@@ -15,13 +15,11 @@ An open-source desktop tool for viewing SWIFT MT files. Load RJE files into one 
 - **Field meaning at a glance** — tooltips explain tags, qualifiers, components and qualifier values with the ISO 15022 description.
 - **Filters** — dropdown value lists per column.
 - **Detail panel** — Tags and Components of the selected line item, Source text, and a Notifications log.
-- **Dark and light theme** — switch in Settings.
+- **Mask amounts and quantities** — replace every digit in the fields 19x and 36x with 9, for example to share test data.
 
 ---
 
 ## Getting Started
-
-**Requirements:** Java 8 or higher for [release v1.0.13](https://github.com/mtanalyze/mtanalyze/releases/tag/v1.0.13) and for builds from the current source. Release v1.2.0 and the Maven Central jar require Java 17.
 
 MT Analyze is a single self-contained JAR — no installation, no admin rights.
 
@@ -31,49 +29,6 @@ MT Analyze is a single self-contained JAR — no installation, no admin rights.
 ```bash
 java -jar MT-Analyze-v<version>.jar
 ```
-
-*(Optional)* Each [Releases](https://github.com/mtanalyze/mtanalyze/releases) page shows a SHA256 digest next to the JAR asset, if you'd like to verify the download — compare it against the output of:
-
-```bash
-sha256sum MT-Analyze-v<version>.jar
-```
-```powershell
-Get-FileHash MT-Analyze-v<version>.jar -Algorithm SHA256
-```
-
-## Working with Files
-
-### What is an RJE file?
-
-RJE (Remote Job Entry) is the plain text file format SWIFT interfaces use to import and export FIN messages in bulk, for example a daily batch of statements from a custodian. A file holds one or more complete messages, separated by `$`. Each message consists of the usual blocks: `{1:...}` basic header (sender BIC), `{2:...}` application header (message type, receiver), optional `{3:...}` user header, `{4:` ... `-}` text block with the fields, and optional `{5:...}` trailer.
-
-```
-{1:F01BANKDEFFAXXX0000000000}{2:I536BANKCHZZXXXXN}{4:
-:16R:GENL
-:20C::SEME//REF123
-...
--}$
-```
-
-### What is Block 4?
-
-Block 4 is the text block of a message, `{4:` ... `-}`, and holds its business content: one field per line (`:tag:content`), grouped into sequences by `:16R:` / `:16S:`. The other blocks are the FIN envelope (routing, priority, checksum). Message specifications therefore show only Block 4. For the securities messages, ISO 15022 defines the syntax and semantics of this content: field formats, qualifiers, data source schemes and sequence structure. The envelope is defined by SWIFT's FIN documentation, not by ISO 15022. The MT 940 and 950 cash statements are not ISO 15022 messages but use the same Block 4 layout with plain tags. The message definitions are published in the SWIFT [Standards MT publications](https://www2.swift.com/knowledgecentre/products/Standards%20MT/publications), for example the [Standards Release 2025 publication](https://www2.swift.com/knowledgecentre/publications/us5u_20250718/2.0). For ISO 15022 itself, [iso20022.org](https://www.iso20022.org/welcome-iso-15022) is a good starting point.
-
-### Loading files
-
-MT Analyze reads **RJE files**: complete SWIFT messages separated by `$`. Each repeating line item sequence of a statement (for example one `TRAN` of an MT 536) becomes one row of the table. Messages without such a sequence, such as settlement instructions and confirmations, are shown as a single row.
-
-| Action                 | How                                                                                                                                          |
-|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| Load into a new tab    | **File > Open...**                                                                                                                           |
-| Add to the current tab | Right-click > **Append...**, or drag RJE files onto the table (the tab is renamed after the file)                                            |
-| Add pasted text        | **Ctrl+V** or right-click > **Paste** (RJE text or a bare Block 4; you confirm the message type and the BICs, which default to the Settings) |
-
-### Reading the table
-
-Each column header is the sequence, the tag and the qualifier of a field, for example `E1 95R:REAG` for the field `:95R::REAG/...` in sequence E1 (settlement parties) of an MT 547. The same field can occur in several occurrences of a repeating sequence, so the detail panel numbers them: `E1`, `E1.2`, `E1.3`. The value is shown without the qualifier, but with a data source scheme such as `SCOM/CH100025`.
-
-Press **F1** in the application for the full list of shortcuts, filters and context menus.
 
 ## Supported MT Types
 
@@ -90,8 +45,6 @@ Press **F1** in the application for the full list of shortcuts, filters and cont
 | Corporate Actions                  | MT 564, 565, 566, 567, 568 |
 | Settlement Allegement              | MT 578                     |
 | Cash Statements                    | MT 940, 950                |
-
-Statements (MT 530, 535, 536, 537, 564, 567, 569, 940, 950) show one row per line item. All other types listed above have no repeating line item and are shown as a single row per message. Other messages with a `TRAN` sequence are shown as well. All other message types are skipped and reported in the Notifications panel.
 
 ---
 

@@ -27,7 +27,9 @@ import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.UnaryOperator;
 
 /**
  * Reads RJE content ({@code $}-separated messages) from a file or from pasted text
@@ -62,6 +64,22 @@ final class RjeImporter {
         return "{1:F01" + padBic(sender) + "0000000000}"
              + "{2:I" + mtType + padBic(receiver) + "N}"
              + "{4:" + '\n' + b4 + '\n' + "-}";
+    }
+
+    /**
+     * Parses the given messages again after applying {@code transform} to the text of each;
+     * every message keeps the file it was loaded from.
+     */
+    static ImportBatch reparse(List<SwiftMessage> messages, UnaryOperator<String> transform, int maxEntries) {
+        ImportBatch batch = new ImportBatch();
+        try (ProwideLogCapture cap = ProwideLogCapture.start()) {
+            for (SwiftMessage msg : messages) {
+                if (batch.entryCount >= maxEntries) { batch.limitReached = true; break; }
+                parseRecordInto(transform.apply(msg.raw().message()).trim(), batch, msg.sourceFile());
+            }
+            batch.prowideLog.addAll(cap.stop());
+        }
+        return batch;
     }
 
     private static ImportBatch read(Reader in, File file, int maxEntries) {

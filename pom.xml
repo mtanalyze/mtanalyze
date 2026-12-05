@@ -6,11 +6,11 @@
 
     <groupId>com.mtanalyze</groupId>
     <artifactId>mtanalyze</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
     <packaging>jar</packaging>
 
     <name>MT Analyze</name>
-    <description>Desktop application for analyzing SWIFT MT financial messages.</description>
+    <description>Desktop application for analyzing SWIFT MT securities messages.</description>
     <url>https://www.mtanalyze.com</url>
 
     <developers>

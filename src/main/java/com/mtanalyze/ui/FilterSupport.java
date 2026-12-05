@@ -15,11 +15,12 @@
  */
 package com.mtanalyze.ui;
 
+import com.mtanalyze.config.CopyFormat;
+
 import javax.swing.*;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableRowSorter;
 import java.awt.*;
-import java.awt.datatransfer.StringSelection;
 import java.util.*;
 
 public final class FilterSupport {
@@ -35,43 +36,26 @@ public final class FilterSupport {
         return true;
     }
 
-    public static String buildTableTsv(JTable table) {
+    /** Headers and all visible rows, tab-separated for Excel, numbers in the given decimal separator. */
+    public static String buildTableText(JTable table, CopyFormat format) {
+        String sep = CopyFormat.FIELD_SEPARATOR;
         int cols = table.getColumnCount();
         int rows = table.getRowCount();
         StringBuilder sb = new StringBuilder();
         for (int c = 0; c < cols; c++) {
-            if (c > 0) sb.append('\t');
-            sb.append(table.getColumnName(c));
+            if (c > 0) sb.append(sep);
+            sb.append(format.cell(table.getColumnName(c)));
         }
         sb.append('\n');
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
-                if (c > 0) sb.append('\t');
+                if (c > 0) sb.append(sep);
                 Object val = table.getValueAt(r, c);
-                sb.append(val != null ? val.toString().replace("\t", " ").replace("\n", " ") : "");
+                sb.append(format.cell(val != null ? val.toString() : ""));
             }
             sb.append('\n');
         }
         return sb.toString();
-    }
-
-    public static JMenuItem makeCopyCellItem(JTable table) {
-        JMenuItem item = new JMenuItem("Copy", ToolbarIcons.menuCopy());
-        item.addActionListener(e -> {
-            int row = table.getSelectedRow();
-            int col = table.getSelectedColumn();
-            if (row < 0 || col < 0 || table.getColumnCount() == 0) return;
-            Object val = table.getValueAt(row, col);
-            Toolkit.getDefaultToolkit().getSystemClipboard()
-                   .setContents(new StringSelection(val != null ? val.toString() : ""), null);
-        });
-        return item;
-    }
-
-    public static void copyTableToClipboard(JTable table) {
-        if (table.getRowCount() == 0) return;
-        Toolkit.getDefaultToolkit().getSystemClipboard()
-               .setContents(new StringSelection(buildTableTsv(table)), null);
     }
 
     public static void installFilterRowsInScrollPane(JScrollPane scrollPane, JTableHeader tableHeader,
