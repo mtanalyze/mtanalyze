@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.config.CopyFormat;
 
 import javax.swing.*;
@@ -68,13 +70,13 @@ public final class FilterSupport {
     }
 
     public static void addSortMenuItems(JPopupMenu popup, TableRowSorter<?> sorter, int modelCol) {
-        JMenuItem sortAsc  = new JMenuItem("Sort ascending",  ToolbarIcons.menuSortAsc());
+        JMenuItem sortAsc  = new JMenuItem(tr("sort.asc"),  ToolbarIcons.menuSortAsc());
         sortAsc.addActionListener(ae -> sorter.setSortKeys(Collections.singletonList(
                 new RowSorter.SortKey(modelCol, SortOrder.ASCENDING))));
-        JMenuItem sortDesc = new JMenuItem("Sort descending", ToolbarIcons.menuSortDesc());
+        JMenuItem sortDesc = new JMenuItem(tr("sort.desc"), ToolbarIcons.menuSortDesc());
         sortDesc.addActionListener(ae -> sorter.setSortKeys(Collections.singletonList(
                 new RowSorter.SortKey(modelCol, SortOrder.DESCENDING))));
-        JMenuItem sortReset = new JMenuItem("Clear sort", ToolbarIcons.menuSortClear());
+        JMenuItem sortReset = new JMenuItem(tr("sort.clear"), ToolbarIcons.menuSortClear());
         sortReset.addActionListener(ae -> sorter.setSortKeys(null));
         popup.add(sortAsc);
         popup.add(sortDesc);
@@ -91,7 +93,7 @@ public final class FilterSupport {
         JButton btn = new JButton("✕");
         btn.setMargin(new Insets(1, 4, 1, 4));
         btn.setFont(btn.getFont().deriveFont(11f));
-        btn.setToolTipText("Clear search");
+        btn.setToolTipText(tr("search.clear"));
         btn.addActionListener(e -> field.setText(""));
         return btn;
     }

@@ -27,6 +27,7 @@ public final class SystemConfig {
     private static final String KEY_MT_EXPORT_SENDER   = "mt_export_sender";
     private static final String KEY_MT_EXPORT_RECEIVER = "mt_export_receiver";
     private static final String KEY_BIC_LIST           = "bic_list";
+    private static final String KEY_LANGUAGE           = "language";
     private static final String KEY_DECIMAL_SEPARATOR  = "copy_decimal_separator";
 
     /** Fixed import limit: the most line items one tab loads; not configurable. */
@@ -34,8 +35,7 @@ public final class SystemConfig {
 
     /** The BICs offered as sender and receiver until the list is edited in Settings. */
     public static final List<String> DEFAULT_BICS = Collections.unmodifiableList(Arrays.asList(
-        "DAKVDEFFXXX", "CEDELULLXXX", "DWPBDEDDXXX", "GENODEFFXXX", "COBADEFFXXX",
-        "BYLADEMMXXX", "CHDBDEHHXXX", "NOLADE2HXXX", "DABBDEMMXXX", "SOLADESTXXX"));
+        "DAKVDEFFXXX", "CEDELULLXXX"));
 
     private final Preferences prefs;
 
@@ -77,11 +77,22 @@ public final class SystemConfig {
         }
     }
 
+    /** The language code of the user interface ({@code en}, {@code de}), empty for the language of the system. */
+    public String getLanguage() {
+        return prefs.get(KEY_LANGUAGE, "");
+    }
+
+    /** Persists the BICs offered as sender and receiver. */
+    public void saveBicList(List<String> bics) {
+        prefs.put(KEY_BIC_LIST, String.join(",", bics));
+    }
+
     /** Persists all Settings-dialog-editable values. */
-    public void saveSettings(String sender, String receiver, List<String> bics, CopyFormat copyFormat) {
+    public void saveSettings(String sender, String receiver, List<String> bics, CopyFormat copyFormat, String language) {
         prefs.put(KEY_MT_EXPORT_SENDER,   sender   == null ? "" : sender);
         prefs.put(KEY_MT_EXPORT_RECEIVER, receiver == null ? "" : receiver);
         prefs.put(KEY_BIC_LIST, String.join(",", bics));
         prefs.put(KEY_DECIMAL_SEPARATOR, copyFormat.decimal().name());
+        prefs.put(KEY_LANGUAGE, language == null ? "" : language);
     }
 }

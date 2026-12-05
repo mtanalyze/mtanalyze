@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import javax.swing.*;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
@@ -148,38 +150,38 @@ public final class FrameMenuBar {
     public static Items build(Callbacks cb) {
 
         // ── File menu ─────────────────────────────────────────────────────
-        JMenu fileMenu = new JMenu("File");
+        JMenu fileMenu = new JMenu(tr("menu.file"));
 
-        JMenuItem newTabItem = item("New", ToolbarIcons.menuNewTab(), "ctrl N", cb.app().onNewTab());
+        JMenuItem newTabItem = item(tr("menu.new"), ToolbarIcons.menuNewTab(), "ctrl N", cb.app().onNewTab());
 
-        JMenuItem openMtItem = item("Open...", ToolbarIcons.menuImportFile(), "ctrl O", cb.app().onOpenFile());
+        JMenuItem openMtItem = item(tr("menu.open"), ToolbarIcons.menuImportFile(), "ctrl O", cb.app().onOpenFile());
 
         fileMenu.add(newTabItem);
         fileMenu.addSeparator();
         fileMenu.add(openMtItem);
-        fileMenu.add(item("Close", ToolbarIcons.menuClose(), "ctrl W", cb.app().onCloseTab()));
+        fileMenu.add(item(tr("menu.close"), ToolbarIcons.menuClose(), "ctrl W", cb.app().onCloseTab()));
         fileMenu.addSeparator();
-        fileMenu.add(item("Settings...", ToolbarIcons.menuSettings(), null, cb.app().onShowSettings()));
+        fileMenu.add(item(tr("menu.settings"), ToolbarIcons.menuSettings(), null, cb.app().onShowSettings()));
         fileMenu.addSeparator();
-        fileMenu.add(item("Exit",        ToolbarIcons.menuExit(),     "ctrl Q", () -> System.exit(0)));
+        fileMenu.add(item(tr("menu.exit"),        ToolbarIcons.menuExit(),     "ctrl Q", () -> System.exit(0)));
 
         // ── View menu ─────────────────────────────────────────────────────
-        JRadioButtonMenuItem menuNotifications = new JRadioButtonMenuItem("Notifications");
+        JRadioButtonMenuItem menuNotifications = new JRadioButtonMenuItem(tr("detail.notifications"));
         menuNotifications.setIcon(ToolbarIcons.notificationIcon());
         menuNotifications.setAccelerator(KeyStroke.getKeyStroke("ctrl 3"));
         menuNotifications.addActionListener(e -> cb.view().onShowNotifications().run());
 
-        JRadioButtonMenuItem menuTags = new JRadioButtonMenuItem("Tags");
+        JRadioButtonMenuItem menuTags = new JRadioButtonMenuItem(tr("detail.tags"));
         menuTags.setIcon(ToolbarIcons.tagsIcon());
         menuTags.setAccelerator(KeyStroke.getKeyStroke("ctrl 4"));
         menuTags.addActionListener(e -> cb.view().onShowTags().run());
 
-        JRadioButtonMenuItem menuSource = new JRadioButtonMenuItem("Source");
+        JRadioButtonMenuItem menuSource = new JRadioButtonMenuItem(tr("detail.source"));
         menuSource.setIcon(ToolbarIcons.sourceIcon());
         menuSource.setAccelerator(KeyStroke.getKeyStroke("ctrl 5"));
         menuSource.addActionListener(e -> cb.view().onShowSource().run());
 
-        JRadioButtonMenuItem menuComponents = new JRadioButtonMenuItem("Components");
+        JRadioButtonMenuItem menuComponents = new JRadioButtonMenuItem(tr("detail.components"));
         menuComponents.setIcon(ToolbarIcons.splitValues());
         menuComponents.setAccelerator(KeyStroke.getKeyStroke("ctrl 6"));
         menuComponents.addActionListener(e -> cb.view().onShowComponents().run());
@@ -191,21 +193,21 @@ public final class FrameMenuBar {
         detailViewGroup.add(menuSource);
         menuTags.setSelected(true);
 
-        JMenu viewMenu = new JMenu("View");
+        JMenu viewMenu = new JMenu(tr("menu.view"));
         viewMenu.add(menuNotifications);
         viewMenu.add(menuTags);
         viewMenu.add(menuComponents);
         viewMenu.add(menuSource);
 
         // ── Help menu ─────────────────────────────────────────────────────
-        JMenuItem helpItem = new JMenuItem("Help...", ToolbarIcons.menuHelp());
+        JMenuItem helpItem = new JMenuItem(tr("menu.helpItem"), ToolbarIcons.menuHelp());
         helpItem.setAccelerator(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F1, 0));
         helpItem.addActionListener(e -> cb.app().onHelp().run());
 
-        JMenu helpMenu = new JMenu("Help");
+        JMenu helpMenu = new JMenu(tr("menu.help"));
         helpMenu.add(helpItem);
         helpMenu.addSeparator();
-        helpMenu.add(item("About MT Analyze App...", ToolbarIcons.menuAbout(), null, cb.app().onAbout()));
+        helpMenu.add(item(tr("menu.about"), ToolbarIcons.menuAbout(), null, cb.app().onAbout()));
 
         // ── Assemble bar ──────────────────────────────────────────────────
         JMenuBar menuBar = new JMenuBar();
@@ -216,9 +218,9 @@ public final class FrameMenuBar {
 
         menuBar.add(Box.createHorizontalGlue());
 
-        JButton searchBtn = FrameLayout.makeNavButton(ToolbarIcons.search(), "Search (Ctrl+F)");
+        JButton searchBtn = FrameLayout.makeNavButton(ToolbarIcons.search(), tr("menu.search.tooltip"));
         searchBtn.addActionListener(e -> cb.app().onShowSearchPopup().run());
-        JButton settingsBtn = FrameLayout.makeNavButton(ToolbarIcons.settings(), "Settings");
+        JButton settingsBtn = FrameLayout.makeNavButton(ToolbarIcons.settings(), tr("menu.settings.tooltip"));
         settingsBtn.addActionListener(e -> cb.app().onShowSettings().run());
         menuBar.add(searchBtn);
         menuBar.add(settingsBtn);
@@ -233,7 +235,7 @@ public final class FrameMenuBar {
     // -----------------------------------------------------------------------
 
     private static JMenu buildEditMenu(Consumer<JMenu> populate) {
-        JMenu menu = new JMenu("Edit");
+        JMenu menu = new JMenu(tr("menu.edit"));
         menu.addMenuListener(new MenuListener() {
             @Override public void menuSelected(MenuEvent e) { menu.removeAll(); populate.accept(menu); }
             @Override public void menuDeselected(MenuEvent e) { /* nothing to do on deselect */ }

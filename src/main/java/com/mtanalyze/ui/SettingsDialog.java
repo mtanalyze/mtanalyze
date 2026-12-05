@@ -15,12 +15,17 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 
 import com.mtanalyze.config.CopyFormat;
+import com.mtanalyze.config.SystemConfig;
+import com.mtanalyze.util.I18n;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -29,7 +34,7 @@ import java.util.prefs.Preferences;
 
 final class SettingsDialog {
 
-    private static final String INVALID_INPUT = "Invalid Input";
+    private static final String INVALID_INPUT = tr("settings.invalid");
 
     private SettingsDialog() {}
 
@@ -48,24 +53,27 @@ final class SettingsDialog {
             private final Supplier<String> getReceiver;
             private final Supplier<List<String>> getBics;
             private final Supplier<CopyFormat> getCopyFormat;
+            private final Supplier<String> getLanguage;
             private final Saver save;
 
             SystemKeys(Supplier<String> getSender,
                     Supplier<String> getReceiver,
                     Supplier<List<String>> getBics,
                     Supplier<CopyFormat> getCopyFormat,
+                    Supplier<String> getLanguage,
                     Saver save) {
                 this.getSender = getSender;
                 this.getReceiver = getReceiver;
                 this.getBics = getBics;
                 this.getCopyFormat = getCopyFormat;
+                this.getLanguage = getLanguage;
                 this.save = save;
             }
         }
 
         @FunctionalInterface
         interface Saver {
-            void save(String sender, String receiver, List<String> bics, CopyFormat copyFormat);
+            void save(String sender, String receiver, List<String> bics, CopyFormat copyFormat, String language);
         }
 
         static final class ThemeConfig {
@@ -83,8 +91,10 @@ final class SettingsDialog {
         private final JComboBox<String> receiver;
         private final JComboBox<CopyFormat.DecimalSeparator> decimalSeparator =
                 new JComboBox<>(CopyFormat.DecimalSeparator.values());
+        private final JComboBox<I18n.Language> language = new JComboBox<>(I18n.Language.values());
 
-        private FormFields(List<String> bicList, String sender, String receiver, CopyFormat copyFormat) {
+        private FormFields(List<String> bicList, String sender, String receiver, CopyFormat copyFormat, String languageCode) {
+            language.setSelectedItem(I18n.Language.of(languageCode));
             decimalSeparator.setSelectedItem(copyFormat.decimal());
             for (String b : bicList) bics.addElement(b);
             this.sender   = bicCombo(bicList, sender);
@@ -119,6 +129,23 @@ final class SettingsDialog {
         return combo;
     }
 
+    /** The valid BICs among {@code typed} that are not yet in {@code list}, in order and without duplicates. */
+    static List<String> newBics(List<String> list, String... typed) {
+        LinkedHashSet<String> found = new LinkedHashSet<>();
+        for (String bic : typed) {
+            if (bic != null && !bic.isEmpty() && checkBic("", bic) == null && !list.contains(bic)) found.add(bic);
+        }
+        return new ArrayList<>(found);
+    }
+
+    /** Asks whether to add the given BICs to the BIC list of the Settings; {@code true} for yes. */
+    static boolean confirmAddBics(Component owner, List<String> bics) {
+        return JOptionPane.showConfirmDialog(owner,
+                tr("bics.add.message", bics.size(), String.join(", ", bics)),
+                tr("bics.add.title"), JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE)
+            == JOptionPane.YES_OPTION;
+    }
+
     /** The text a {@link #bicCombo} shows, typed or selected, trimmed and upper-case. */
     static String comboText(JComboBox<String> combo) {
         Object v = combo.isEditable() ? combo.getEditor().getItem() : combo.getSelectedItem();
@@ -127,20 +154,31 @@ final class SettingsDialog {
 
     static void show(Frame owner, Preferences prefs, Config cfg) {
 
-        JDialog dlg = new JDialog(owner, "Settings", true);
+        JDialog dlg = new JDialog(owner, tr("settings.title"), true);
         dlg.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 
         String currentTheme = prefs.get(MtAnalyzeFrame.PREF_THEME, MtAnalyzeFrame.THEME_DARK);
-        JCheckBox darkModeCheck = new JCheckBox("Dark Mode", MtAnalyzeFrame.isDarkTheme(currentTheme));
+        JCheckBox darkModeCheck = new JCheckBox(tr("settings.darkMode"), MtAnalyzeFrame.isDarkTheme(currentTheme));
 
         FormFields fields = new FormFields(cfg.system.getBics.get(),
-                cfg.system.getSender.get(), cfg.system.getReceiver.get(), cfg.system.getCopyFormat.get());
+                cfg.system.getSender.get(), cfg.system.getReceiver.get(), cfg.system.getCopyFormat.get(),
+                cfg.system.getLanguage.get());
 
-        JButton ok     = new JButton("OK");
-        JButton cancel = new JButton("Cancel");
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 8));
-        buttons.add(ok);
-        buttons.add(cancel);
+        JButton ok     = new JButton(tr("common.ok"));
+        JButton cancel = new JButton(tr("common.cancel"));
+        JPanel okCancel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 8));
+        okCancel.add(ok);
+        okCancel.add(cancel);
+
+        JButton restore = new JButton(tr("settings.restoreDefaults"));
+        restore.setToolTipText(tr("settings.restoreDefaults.tooltip"));
+        restore.addActionListener(e -> restoreDefaults(darkModeCheck, fields));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 8));
+        left.add(restore);
+
+        JPanel buttons = new JPanel(new BorderLayout());
+        buttons.add(left, BorderLayout.WEST);
+        buttons.add(okCancel, BorderLayout.EAST);
 
         ok.addActionListener(e -> {
             if (!saveSettings(dlg, cfg, fields)) return;
@@ -160,26 +198,42 @@ final class SettingsDialog {
         dlg.setVisible(true);
     }
 
+    /**
+     * Puts the defaults into the dialog: system language, dark theme, the default BIC list, no default
+     * sender and receiver, decimal comma. Nothing is saved until OK; Cancel keeps the current settings.
+     */
+    private static void restoreDefaults(JCheckBox darkModeCheck, FormFields fields) {
+        fields.language.setSelectedItem(I18n.Language.SYSTEM);
+        darkModeCheck.setSelected(MtAnalyzeFrame.isDarkTheme(MtAnalyzeFrame.THEME_DARK));
+        fields.bics.clear();
+        for (String b : SystemConfig.DEFAULT_BICS) fields.bics.addElement(b);
+        fields.syncCombos();
+        fields.sender.setSelectedItem("");
+        fields.receiver.setSelectedItem("");
+        fields.decimalSeparator.setSelectedItem(CopyFormat.DecimalSeparator.COMMA);
+    }
+
     private static JPanel buildGeneralPanel(JDialog dlg, JCheckBox darkModeCheck, FormFields fields) {
         FormPanel fp = new FormPanel();
         JPanel form = fp.panel;
         GridBagConstraints lc = fp.lc;
         GridBagConstraints fc = fp.fc;
 
-        addSectionSeparator(form, 0, "Appearance");
-        FormPanel.addRow(form, lc, fc, 1, "", darkModeCheck);
+        addSectionSeparator(form, 0, tr("settings.appearance"));
+        FormPanel.addRow(form, lc, fc, 1, tr("settings.language"), fields.language);
+        FormPanel.addRow(form, lc, fc, 2, "", darkModeCheck);
 
-        addSectionSeparator(form, 2, "BICs");
+        addSectionSeparator(form, 3, tr("settings.bics"));
         lc.anchor = GridBagConstraints.NORTHWEST;
-        FormPanel.addRow(form, lc, fc, 3, "Sender / receiver:", buildBicListPanel(dlg, fields));
+        FormPanel.addRow(form, lc, fc, 4, tr("settings.bicList"), buildBicListPanel(dlg, fields));
         lc.anchor = GridBagConstraints.WEST;
 
-        addSectionSeparator(form, 4, "Defaults for pasted Block 4");
-        FormPanel.addRow(form, lc, fc, 5, "Sender BIC:",   fields.sender);
-        FormPanel.addRow(form, lc, fc, 6, "Receiver BIC:", fields.receiver);
+        addSectionSeparator(form, 5, tr("settings.pasteDefaults"));
+        FormPanel.addRow(form, lc, fc, 6, tr("paste.sender"),   fields.sender);
+        FormPanel.addRow(form, lc, fc, 7, tr("paste.receiver"), fields.receiver);
 
-        addSectionSeparator(form, 7, "Copy Table (Excel)");
-        FormPanel.addRow(form, lc, fc, 8, "Decimal separator:", fields.decimalSeparator);
+        addSectionSeparator(form, 8, tr("settings.copyTable"));
+        FormPanel.addRow(form, lc, fc, 9, tr("settings.decimal"), fields.decimalSeparator);
 
         return form;
     }
@@ -191,15 +245,15 @@ final class SettingsDialog {
         JScrollPane scroll = new JScrollPane(list);
 
         JTextField input = new JTextField(12);
-        JButton add    = new JButton("Add");
-        JButton remove = new JButton("Remove");
+        JButton add    = new JButton(tr("settings.add"));
+        JButton remove = new JButton(tr("settings.remove"));
         remove.setEnabled(false);
         list.addListSelectionListener(e -> remove.setEnabled(!list.isSelectionEmpty()));
 
         Runnable addBic = () -> {
             String bic = input.getText().trim().toUpperCase(Locale.ROOT);
             if (bic.isEmpty()) return;
-            String err = checkBic("BIC", bic);
+            String err = checkBic(tr("settings.bic"), bic);
             if (err != null) {
                 JOptionPane.showMessageDialog(dlg, err, INVALID_INPUT, JOptionPane.WARNING_MESSAGE);
                 return;
@@ -245,22 +299,30 @@ final class SettingsDialog {
 
         List<String> bics = new ArrayList<>();
         for (int i = 0; i < fields.bics.size(); i++) bics.add(fields.bics.get(i));
+        List<String> added = newBics(bics, sender, receiver);
+        if (!added.isEmpty() && confirmAddBics(dlg, added)) bics.addAll(added);
         CopyFormat copyFormat = new CopyFormat((CopyFormat.DecimalSeparator) fields.decimalSeparator.getSelectedItem());
-        cfg.system.save.save(sender, receiver, bics, copyFormat);
+        I18n.Language selected = (I18n.Language) fields.language.getSelectedItem();
+        String language = selected != null ? selected.code() : I18n.Language.SYSTEM.code();
+        boolean languageChanged = !language.equals(cfg.system.getLanguage.get());
+        cfg.system.save.save(sender, receiver, bics, copyFormat, language);
+        if (languageChanged)
+            JOptionPane.showMessageDialog(dlg, tr("settings.restart"), tr("settings.restart.title"),
+                    JOptionPane.INFORMATION_MESSAGE);
         return true;
     }
 
     private static String validateBic(String sender, String receiver) {
-        String err = checkBic("Sender BIC", sender);
-        return err != null ? err : checkBic("Receiver BIC", receiver);
+        String err = checkBic(tr("settings.senderBic"), sender);
+        return err != null ? err : checkBic(tr("settings.receiverBic"), receiver);
     }
 
     private static String checkBic(String label, String bic) {
         if (bic.isEmpty()) return null;
         if (bic.length() != 8 && bic.length() != 11)
-            return label + " must be 8 or 11 characters (or leave empty for default).";
+            return tr("settings.bicLength", label);
         if (!bic.matches("[A-Z0-9]+"))
-            return label + " must contain only uppercase letters and digits.";
+            return tr("settings.bicChars", label);
         return null;
     }
 

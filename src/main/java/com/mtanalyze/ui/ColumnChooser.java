@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.parser.HintDictionary;
 
 import javax.swing.*;
@@ -37,8 +39,8 @@ public final class ColumnChooser {
                      Runnable savePrefs, Runnable rebuildTable, HintDictionary dict) {
         if (cols.isEmpty()) {
             JOptionPane.showMessageDialog(owner,
-                "Please load a SWIFT file first.",
-                "No Data", JOptionPane.INFORMATION_MESSAGE);
+                tr("chooser.noData.message"),
+                tr("chooser.noData.title"), JOptionPane.INFORMATION_MESSAGE);
             return;
         }
 
@@ -52,7 +54,7 @@ public final class ColumnChooser {
         scroll.getVerticalScrollBar().setUnitIncrement(16);
 
         JTextField filterField = new JTextField();
-        filterField.setToolTipText("Tag, qualifier or segment — list is filtered instantly");
+        filterField.setToolTipText(tr("chooser.filter.tooltip"));
 
         Runnable rebuild = () -> {
             String filter = filterField.getText().trim().toLowerCase(Locale.ROOT);
@@ -68,14 +70,14 @@ public final class ColumnChooser {
         });
         rebuild.run();
 
-        JButton allOn  = new JButton("Show all");
-        JButton allOff = new JButton("Hide all");
+        JButton allOn  = new JButton(tr("chooser.showAll"));
+        JButton allOff = new JButton(tr("chooser.hideAll"));
         allOn .addActionListener(e -> cbToKey.forEach((cb, k) -> { cb.setSelected(true);  working.put(k, true);  }));
         allOff.addActionListener(e -> cbToKey.forEach((cb, k) -> { cb.setSelected(false); working.put(k, false); }));
 
         JPanel filterRow = new JPanel(new BorderLayout(6, 0));
         filterRow.setBorder(new EmptyBorder(0, 0, 4, 0));
-        filterRow.add(new JLabel("Filter: "), BorderLayout.WEST);
+        filterRow.add(new JLabel(tr("chooser.filter")), BorderLayout.WEST);
         filterRow.add(filterField,             BorderLayout.CENTER);
 
         JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
@@ -92,7 +94,7 @@ public final class ColumnChooser {
         dlgContent.add(scroll, BorderLayout.CENTER);
 
         int result = JOptionPane.showConfirmDialog(owner, dlgContent,
-            "Select FIN Table Columns",
+            tr("chooser.title"),
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
 
         if (result == JOptionPane.OK_OPTION) {
@@ -160,8 +162,8 @@ public final class ColumnChooser {
         JLabel title = new JLabel(name);
         title.setFont(title.getFont().deriveFont(Font.BOLD));
 
-        JButton allBtn  = groupLinkButton("All");
-        JButton noneBtn = groupLinkButton("None");
+        JButton allBtn  = groupLinkButton(tr("chooser.all"));
+        JButton noneBtn = groupLinkButton(tr("chooser.none"));
         allBtn.addActionListener(e -> setGroupSelected(groupBoxes, working, cbToKey, true));
         noneBtn.addActionListener(e -> setGroupSelected(groupBoxes, working, cbToKey, false));
 
@@ -216,7 +218,7 @@ public final class ColumnChooser {
         Map<String, List<ColumnDef>> result = new LinkedHashMap<>();
         for (ColumnDef cd : cols) {
             if (!filter.isEmpty() && !matchesFilter(cd, filter)) continue;
-            String seg = cd.seqLabel.isEmpty() ? "(General)" : cd.seqLabel;
+            String seg = cd.seqLabel.isEmpty() ? tr("chooser.general") : cd.seqLabel;
             result.computeIfAbsent(seg, k -> new ArrayList<>()).add(cd);
         }
         return result;

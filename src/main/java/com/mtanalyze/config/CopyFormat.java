@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.config;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,15 +29,15 @@ public final class CopyFormat {
     public static final String FIELD_SEPARATOR = "\t";
 
     public enum DecimalSeparator {
-        COMMA("Comma ( , ) - e.g. German Excel", ','), POINT("Point ( . ) - e.g. English Excel", '.');
+        COMMA("decimal.comma", ','), POINT("decimal.point", '.');
 
-        private final String label;
+        private final String key;
         private final char symbol;
 
-        DecimalSeparator(String label, char symbol) { this.label = label; this.symbol = symbol; }
+        DecimalSeparator(String key, char symbol) { this.key = key; this.symbol = symbol; }
 
         public char symbol() { return symbol; }
-        @Override public String toString() { return label; }
+        @Override public String toString() { return tr(key); }
     }
 
     /** A SWIFT number, optionally after a currency or a code such as {@code UNIT/}: {@code EUR1234,56}, {@code 1000,}. */

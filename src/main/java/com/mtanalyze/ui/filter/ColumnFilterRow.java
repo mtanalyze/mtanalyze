@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui.filter;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import com.mtanalyze.ui.ColumnDef;
 
 import javax.swing.*;
@@ -42,7 +44,7 @@ public class ColumnFilterRow extends AbstractFilterRow {
     private static final int POPUP_ROW_H   = 20;
     private static final int POPUP_MAX_VIS = 15;
     private static final int POPUP_MIN_W   = 140;
-    public static final String ALL = "(All)";
+    public static final String ALL = tr("filter.all");
 
     private final transient Runnable onFilterChanged;
 
@@ -282,7 +284,7 @@ public class ColumnFilterRow extends AbstractFilterRow {
     private void maybeShowContextMenu(java.awt.event.MouseEvent e, JButton anchor) {
         if (!e.isPopupTrigger()) return;
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem clearItem = new JMenuItem("Clear Auto Filter");
+        JMenuItem clearItem = new JMenuItem(tr("filter.clear"));
         clearItem.setEnabled(!getActiveFilters().isEmpty());
         clearItem.addActionListener(ae -> clearAll());
         menu.add(clearItem);

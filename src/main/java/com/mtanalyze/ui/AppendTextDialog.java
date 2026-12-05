@@ -15,6 +15,8 @@
  */
 package com.mtanalyze.ui;
 
+import static com.mtanalyze.util.I18n.tr;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -43,7 +45,7 @@ public final class AppendTextDialog {
      */
     public static void show(Frame owner, ToIntFunction<String> onParse) {
 
-        JDialog dialog = new JDialog(owner, "Paste RJE or Block 4", true);
+        JDialog dialog = new JDialog(owner, tr("paste.dialog.title"), true);
         dialog.setLayout(new BorderLayout(8, 8));
 
         JTextArea textArea = new JTextArea(20, 60);
@@ -51,16 +53,13 @@ public final class AppendTextDialog {
         textArea.setLineWrap(false);
         JScrollPane scroll = new JScrollPane(textArea);
 
-        JButton pasteBtn        = new JButton("Paste", ToolbarIcons.menuPaste());
-        JButton fixMainframeBtn = new JButton("Fix Encoding");
-        JButton parseBtn        = new JButton("Parse");
-        JButton cancelBtn       = new JButton("Cancel");
+        JButton pasteBtn        = new JButton(tr("common.paste"), ToolbarIcons.menuPaste());
+        JButton fixMainframeBtn = new JButton(tr("paste.dialog.fix"));
+        JButton parseBtn        = new JButton(tr("paste.dialog.parse"));
+        JButton cancelBtn       = new JButton(tr("common.cancel"));
 
         fixMainframeBtn.setEnabled(false);
-        fixMainframeBtn.setToolTipText(
-            "<html>Fixes EBCDIC CP273 mis-conversion:<br>" +
-            "&auml; &rarr; {&nbsp;&nbsp;&nbsp;(SWIFT block opener)<br>" +
-            "&uuml; &rarr; }&nbsp;&nbsp;&nbsp;(SWIFT block closer)</html>");
+        fixMainframeBtn.setToolTipText(tr("paste.dialog.fix.tooltip"));
 
         Runnable updateFixBtn = () ->
             fixMainframeBtn.setEnabled(textArea.getText().indexOf('ä') >= 0
@@ -74,8 +73,8 @@ public final class AppendTextDialog {
                     textArea.setText((String) t.getTransferData(DataFlavor.stringFlavor));
                 updateFixBtn.run();
             } catch (UnsupportedFlavorException | IOException ex) {
-                JOptionPane.showMessageDialog(dialog, "Clipboard error:\n" + ex.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(dialog, tr("clipboard.error", ex.getMessage()),
+                    tr("common.error"), JOptionPane.ERROR_MESSAGE);
             }
         });
 

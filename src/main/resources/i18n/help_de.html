@@ -1,0 +1,83 @@
+<h2>Überblick</h2>
+<p>MT Analyze liest <b>SWIFT-Dateien mit Header</b> (vollständige Nachrichten, getrennt durch <code>$</code>) und <b>SWIFT-Dateien ohne Header</b> (nur der Text einer Nachricht, der Header wird ergänzt) und zeigt sie als Tabelle von <b>Positionen</b>: Jede sich wiederholende Positions-Sequenz einer Aufstellung (z. B. eine <code>TRAN</code> einer MT 536) wird zu einer Zeile. Nachrichten ohne eine solche Sequenz (z. B. Abwicklungsaufträge und -bestätigungen) erscheinen als eine Zeile für die ganze Nachricht.</p>
+<table>
+<tr><th>Aktion</th><th>So geht's</th></tr>
+<tr><td>In einen neuen Tab laden</td><td><b>Datei &gt; Öffnen...</b></td></tr>
+<tr><td>Zum aktuellen Tab hinzufügen</td><td>Rechtsklick &gt; <b>Anhängen...</b> (auch im Menü <b>Bearbeiten</b>) oder SWIFT-Dateien auf die Tabelle ziehen</td></tr>
+<tr><td>Eingefügten Text hinzufügen</td><td><b>Strg+V</b> / Rechtsklick &gt; <b>Einfügen</b> — eine SWIFT-Datei mit Header oder eine SWIFT-Datei ohne Header (Sie wählen den Nachrichtentyp und die Richtung, Input = gesendet oder Output = empfangen; der Header verwendet den Nachrichtentyp und die BICs, die Sie bestätigen; die BICs sind mit den Einstellungen vorbelegt, und ein Wechsel der Richtung tauscht Sender und Empfänger)</td></tr>
+</table>
+<p>Unterstützt werden Aufstellungen der MT 530, 535, 536, 537, 564, 567, 569, 940 und 950 sowie andere Nachrichten mit einer <code>TRAN</code>-Sequenz (mehrere Positionen pro Aufstellung) und MT 502, 509, 514-518, 527, 540-548, 558, 565, 566, 568 und 578 (eine Position pro Nachricht). Andere Nachrichtentypen werden übersprungen und im Bereich Meldungen gemeldet. Ein Tab lädt höchstens 100 Positionen.</p>
+<hr/>
+
+<h2>Tastenkürzel</h2>
+<table>
+<tr><th>Taste</th><th>Aktion</th></tr>
+<tr><td><code>Strg+N</code></td><td>Neu — einen leeren Tab öffnen</td></tr>
+<tr><td><code>Strg+O</code></td><td>Öffnen... — eine SWIFT-Datei in einen neuen Tab laden</td></tr>
+<tr><td><code>Strg+W</code></td><td>Schließen — den aktiven Tab schließen</td></tr>
+<tr><td><code>Strg+Q</code></td><td>Die Anwendung beenden</td></tr>
+<tr><td><code>Strg+F</code></td><td>Das Suchfeld der Tabelle fokussieren (die Suche gilt nur für diese Ansicht)</td></tr>
+<tr><td><code>Strg+D</code></td><td>Den Detailbereich des aktiven Tabs ein- / ausblenden</td></tr>
+<tr><td><code>Strg+3</code></td><td>Meldungen im Detailbereich zeigen</td></tr>
+<tr><td><code>Strg+4</code></td><td>Tags im Detailbereich zeigen</td></tr>
+<tr><td><code>Strg+5</code></td><td>Quelltext im Detailbereich zeigen</td></tr>
+<tr><td><code>Strg+6</code></td><td>Komponenten im Detailbereich zeigen</td></tr>
+<tr><td><code>Strg+C</code></td><td>Den Wert der ausgewählten Zelle in die Zwischenablage kopieren</td></tr>
+<tr><td><code>Strg+X</code></td><td>Ausgewählten Text ausschneiden (nur Textfelder)</td></tr>
+<tr><td><code>Strg+V</code></td><td>Einfügen (Textfelder) oder den Einfügen-Dialog öffnen, um eine SWIFT-Datei mit oder ohne Header anzuhängen</td></tr>
+<tr><td><code>Strg+T</code></td><td>Tabelle kopieren — Spaltenköpfe und alle sichtbaren Zeilen tabulatorgetrennt für Excel kopieren</td></tr>
+<tr><td><code>F1</code></td><td>Diese Hilfe öffnen</td></tr>
+<tr><td><code>Esc</code></td><td>Diesen Dialog schließen</td></tr>
+</table>
+<p><i>Unter macOS wird für diese Kürzel <code>Cmd</code> statt <code>Strg</code> verwendet.</i></p>
+<hr/>
+
+<h2>Tabs</h2>
+<p>Jeder Tab ist ein eigener Arbeitsbereich mit eigener Tabelle, eigenen Filtern, eigenem Spaltenlayout und eigenem Detailbereich. Klicken Sie auf <b>+</b> am Ende der Tab-Leiste oder drücken Sie <code>Strg+N</code> für einen leeren Tab; <b>Datei &gt; Öffnen...</b> lädt immer in einen neuen Tab, <b>Anhängen</b> wirkt auf den aktiven Tab. Schließen Sie einen Tab mit <b>Datei &gt; Schließen</b> (<code>Strg+W</code>) oder dem <b>×</b> am Tab; wird der letzte Tab geschlossen, öffnet sich ein neuer leerer Tab.</p>
+<hr/>
+
+<h2>Filterzeile</h2>
+<p>Direkt unter den Spaltenköpfen liegt eine Zeile mit Auswahlknöpfen, einer pro Spalte. Ein Klick öffnet eine Liste aller Werte der Spalte mit Kontrollkästchen wie in Excel. Haken Sie einen oder mehrere Werte an, um die Tabelle auf passende Zeilen zu beschränken. Wählen Sie <b>(Alle)</b>, um den Filter der Spalte aufzuheben. Gefilterte Spalten zeigen die Anzahl auf ihrem Knopf (z. B. <code>2 ✓</code>).</p>
+<p><b>Rechtsklick</b> auf einen Knopf der Filterzeile und <b>Autofilter löschen</b> setzt alle Auswahlen zurück.</p>
+<hr/>
+
+<h2>Einstellungen</h2>
+<p><b>Datei &gt; Einstellungen...</b> enthält die Sprache (Deutsch oder Englisch; sie wechselt beim nächsten Start von MT Analyze), das Design, die Liste der BICs, die als Sender und Empfänger angeboten werden, die Vorgaben für SWIFT-Dateien ohne Header und das Dezimaltrennzeichen für <b>Tabelle kopieren</b>. <b>Standard wiederherstellen</b> setzt die Standardwerte in den Dialog; gespeichert wird mit <b>OK</b>.</p>
+<hr/>
+
+<h2>Kontextmenüs (Rechtsklick)</h2>
+<h3>Tabelle — Zelle</h3>
+<table>
+<tr><th>Eintrag</th><th>Beschreibung</th></tr>
+<tr><td><b>Kopieren</b></td><td>Kopiert den Text der angeklickten Zelle in die Zwischenablage</td></tr>
+<tr><td><b>Tabelle kopieren</b></td><td>Kopiert die Spaltenköpfe und alle sichtbaren Zeilen — direkt in Excel einfügen. Das Dezimaltrennzeichen der Zahlen wird in den Einstellungen passend zu Ihrem Excel gewählt (Standard: Komma)</td></tr>
+<tr><td><b>Einfügen</b></td><td>Öffnet den Einfügen-Dialog, um eine SWIFT-Datei mit oder ohne Header an die aktuelle Ansicht anzuhängen</td></tr>
+<tr><td><b>Anhängen...</b></td><td>Hängt die Nachrichten einer SWIFT-Datei an die aktuelle Ansicht an</td></tr>
+<tr><td><b>Gehe zu Tag</b></td><td>Öffnet den Quelltext und markiert die Zeile des Tags aus der angeklickten Zelle. Auch per <b>Doppelklick</b> auf eine Zelle. Kommt dasselbe Tag mehrfach vor, wird das richtige Vorkommen automatisch gefunden.</td></tr>
+<tr><td><b>Quelltext anzeigen</b></td><td>Zeigt den Quelltext der Nachricht im Detailbereich</td></tr>
+<tr><td><b>ISO-15022-Doku nachschlagen</b></td><td>Öffnet die ISO-15022-Dokumentation des Nachrichtentyps im Browser</td></tr>
+<tr><td><b>Beträge in allen Nachrichten des Tabs maskieren (19x, 36x)...</b></td><td>Ersetzt jede Ziffer in den Feldern 19x und 36x (Beträge und Stückzahlen) <b>aller Nachrichten des Tabs</b> durch 9, nicht nur der angeklickten Zeile, z. B. um Testdaten weiterzugeben. Fragt vorher nach; die Datei auf der Festplatte bleibt unverändert</td></tr>
+<tr><td><b>Mehrzeilige Zeilen</b></td><td>Wechselt zwischen mehrzeiligen und einzeiligen Zeilen</td></tr>
+<tr><td><b>Alle Filter löschen</b></td><td>Hebt alle Auswahlfilter auf</td></tr>
+</table>
+<h3>Tabelle — Spaltenkopf</h3>
+<table>
+<tr><th>Eintrag</th><th>Beschreibung</th></tr>
+<tr><td><b>↑ Aufsteigend sortieren / ↓ Absteigend sortieren</b></td><td>Sortiert die Tabelle nach dieser Spalte</td></tr>
+<tr><td><b>✕ Sortierung aufheben</b></td><td>Entfernt alle Sortierungen</td></tr>
+<tr><td><b>⇤ An den Anfang</b></td><td>Verschiebt diese Spalte an die erste Stelle</td></tr>
+<tr><td><b>Spalte ausblenden</b></td><td>Blendet diese Spalte aus</td></tr>
+<tr><td><b>Leere Spalten ausblenden</b></td><td>Blendet alle Spalten ohne Wert aus</td></tr>
+<tr><td><b>Spalten ein-/ausblenden…</b></td><td>Öffnet die Spaltenauswahl</td></tr>
+</table>
+<h3>Knopf der Filterzeile</h3>
+<table>
+<tr><th>Eintrag</th><th>Beschreibung</th></tr>
+<tr><td><b>Autofilter löschen</b></td><td>Setzt alle Auswahlen zurück</td></tr>
+</table>
+<h3>Detailbereich — Zelle</h3>
+<table>
+<tr><th>Eintrag</th><th>Beschreibung</th></tr>
+<tr><td><b>Kopieren</b></td><td>Kopiert den Text der angeklickten Zelle in die Zwischenablage</td></tr>
+<tr><td><b>Tabelle kopieren</b></td><td>Kopiert die ganze Detailansicht tabulatorgetrennt für Excel</td></tr>
+</table>
