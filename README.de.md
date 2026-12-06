@@ -8,7 +8,7 @@
 
 Ein Open-Source-Desktop-Werkzeug zum Anzeigen von SWIFT-MT-Dateien.
 
-![MT Analyze Screenshot](doc/images/gui.png)
+![MT Analyze Screenshot](doc/images/gui.gif)
 
 ## Funktionen
 
