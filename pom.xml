@@ -127,7 +127,26 @@
                                 java.net.URL#openConnection() @ No outbound network connections allowed
                                 java.net.URL#openStream() @ No outbound network connections allowed
                                 java.net.HttpURLConnection @ No outbound network connections allowed
+                                java.net.URLConnection @ No outbound network connections allowed
+                                java.net.DatagramSocket @ No outbound network connections allowed
+                                java.net.MulticastSocket @ No outbound network connections allowed
+                                java.net.InetAddress#getByName(java.lang.String) @ No DNS lookups allowed
+                                java.net.InetAddress#getAllByName(java.lang.String) @ No DNS lookups allowed
+                                java.nio.channels.SocketChannel @ No outbound network connections allowed
+                                java.nio.channels.ServerSocketChannel @ No outbound network connections allowed
+                                java.nio.channels.DatagramChannel @ No outbound network connections allowed
+                                javax.net.ssl.HttpsURLConnection @ No outbound network connections allowed
+                                javax.net.SocketFactory @ No outbound network connections allowed
+                                java.net.http.HttpClient @ No outbound network connections allowed
+                                java.lang.ProcessBuilder @ No external processes allowed
+                                java.lang.Runtime#exec(java.lang.String) @ No external processes allowed
+                                java.lang.Runtime#exec(java.lang.String[]) @ No external processes allowed
+                                java.lang.Runtime#exec(java.lang.String,java.lang.String[]) @ No external processes allowed
+                                java.lang.Runtime#exec(java.lang.String[],java.lang.String[]) @ No external processes allowed
+                                java.lang.Runtime#exec(java.lang.String,java.lang.String[],java.io.File) @ No external processes allowed
+                                java.lang.Runtime#exec(java.lang.String[],java.lang.String[],java.io.File) @ No external processes allowed
                             </signatures>
+                            <ignoreSignaturesOfMissingClasses>true</ignoreSignaturesOfMissingClasses>
                             <failOnUnsupportedJava>false</failOnUnsupportedJava>
                         </configuration>
                     </execution>
@@ -247,10 +266,10 @@
                     <plugin>
                         <groupId>org.owasp</groupId>
                         <artifactId>dependency-check-maven</artifactId>
-                        <version>10.0.4</version>
+                        <version>13.0.0</version>
                         <configuration>
                             <nvdApiKey>${nvd.api.key}</nvdApiKey>
-                            <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
+                            <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
                         </configuration>
                         <executions>
                             <execution>

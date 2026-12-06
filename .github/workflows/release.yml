@@ -3,17 +3,17 @@ name: Release Build
 on:
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release-Tag (z. B. v1.0.22)'
-        required: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write       # fuer die Build-Attestation
+      attestations: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
     steps:
       - uses: actions/checkout@v4
@@ -25,16 +25,52 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Build with Maven
-        run: mvn --batch-mode package -DskipTests
+      # verify statt package: fuehrt auch den forbiddenapis-Check aus; Profil sbom erzeugt target/bom.json
+      - name: Build with Maven (incl. forbiddenapis check and SBOM)
+        run: mvn --batch-mode -P sbom verify -DskipTests
 
-      - name: Rename JAR with release tag
+      - name: Rename artifacts and create checksum
         run: |
-          TAG="${{ github.event.release.tag_name || inputs.tag }}"
           mv target/MT-Analyze-*.jar "target/MT-Analyze-${TAG}.jar"
+          cp target/bom.json "target/MT-Analyze-${TAG}.sbom.json"
+          cd target
+          sha256sum "MT-Analyze-${TAG}.jar" > "MT-Analyze-${TAG}.jar.sha256"
 
-      - name: Upload JAR to release
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: target/MT-Analyze-${{ env.TAG }}.jar
+
+      # OWASP Dependency-Check braucht JDK 11+ und einen NVD-API-Key (Repository-Secret NVD_API_KEY).
+      # Ohne Secret wird der Schritt uebersprungen; ein Fehler blockiert das Release nicht.
+      - name: Set up Java 17 for OWASP scan
+        if: env.NVD_API_KEY != ''
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Cache NVD data
+        if: env.NVD_API_KEY != ''
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+
+      - name: OWASP Dependency-Check
+        if: env.NVD_API_KEY != ''
+        continue-on-error: true
+        run: |
+          mvn --batch-mode -P owasp org.owasp:dependency-check-maven:13.0.0:check -Dnvd.api.key="$NVD_API_KEY"
+          cp target/dependency-check-report.html "target/MT-Analyze-${TAG}.owasp.html"
+
+      - name: Upload artifacts to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name || inputs.tag }}
-          files: target/MT-Analyze-*.jar
+          tag_name: ${{ env.TAG }}
+          files: |
+            target/MT-Analyze-${{ env.TAG }}.jar
+            target/MT-Analyze-${{ env.TAG }}.jar.sha256
+            target/MT-Analyze-${{ env.TAG }}.sbom.json
+            target/MT-Analyze-${{ env.TAG }}.owasp.html

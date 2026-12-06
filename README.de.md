@@ -92,6 +92,12 @@ Der Bericht wird nach `target/dependency-check-report.html` geschrieben.
 
 ---
 
+## Sicherheit
+
+Die Anwendung enthält keinen eigenen Netzwerkcode: `mvn verify` schlägt fehl, wenn Klassen des Projekts Sockets, `URLConnection`, `HttpClient`, NIO-Channels, DNS-Abfragen oder externe Prozesse verwenden (`forbiddenapis`, siehe `pom.xml`). Das ist eine statische Prüfung des eigenen Codes, keine Laufzeitgarantie für Abhängigkeiten. Die einzige ausgehende Aktion ist das Öffnen von Dokumentationslinks im System-Browser auf Klick des Benutzers. Details zur Datenverarbeitung, zur Prüfung eines Releases (Prüfsumme, Signatur, SBOM, OWASP-Bericht) und zur Meldung von Schwachstellen stehen in [SECURITY.md](SECURITY.md).
+
+---
+
 ## Mitwirken
 
 Fehlermeldungen, Wünsche und Pull Requests sind willkommen. Bitte für größere Änderungen zuerst ein [Issue](https://github.com/mtanalyze/mtanalyze/issues) eröffnen.
