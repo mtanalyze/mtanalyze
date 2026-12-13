@@ -24,7 +24,9 @@ import com.mtanalyze.model.SwiftMessage;
 import com.mtanalyze.config.SystemConfig;
 import com.mtanalyze.parser.TagTable;
 import com.mtanalyze.parser.HintDictionary;
+import com.mtanalyze.parser.ReferenceMasker;
 import com.mtanalyze.parser.AmountMasker;
+import com.mtanalyze.parser.DateMasker;
 import com.mtanalyze.ui.view.NotificationPanel;
 import com.mtanalyze.ui.view.TagView;
 import com.mtanalyze.util.FileChoosers;
@@ -1043,7 +1045,7 @@ public class MtAnalyzeFrame extends JFrame {
             updateTitle(appended.size() == 1 ? name : name + " +" + (appended.size() - 1));
         }
 
-        /** Replaces every digit in the fields 19x and 36x of all messages in this tab with 9 and reloads them. */
+        /** Masks amounts, quantities, dates, times and references in all messages of this tab and reloads them. */
         private void maskAmounts() {
             List<SwiftMessage> msgs = new ArrayList<>(lineItemPanel.getLoadedMessages());
             if (msgs.isEmpty()) return;
@@ -1051,7 +1053,8 @@ public class MtAnalyzeFrame extends JFrame {
                     tr("mask.confirm.message", messageCount(msgs.size())),
                     tr("mask.confirm.title"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (answer != JOptionPane.OK_OPTION) return;
-            ImportBatch batch = RjeImporter.reparse(msgs, AmountMasker::mask, config.getMaxEntries());
+            ImportBatch batch = RjeImporter.reparse(msgs,
+                    text -> ReferenceMasker.mask(DateMasker.mask(AmountMasker.mask(text))), config.getMaxEntries());
             tagPanel.clear();
             lineItemPanel.loadBatch(batch.messages, batch.columnDefs);
             lineItemPanel.applyColumnPrefs();

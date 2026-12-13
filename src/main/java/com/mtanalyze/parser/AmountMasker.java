@@ -34,7 +34,7 @@ public final class AmountMasker {
             + "|93[B-F]"                            // balances
             + "|32[A-DF-HKMRU]|33[A-HJKSTZ]|34[A-CEFJPR]|35[AHNSU]|71[FG]"  // payments, charges
             + "|6[02][FM]|6[1458]A?"                // statement balances and entries
-            + "|90[BCDFJKL]|92[FHJLMNP]"            // prices and rates given as money
+            + "|90[A-DFJKL]|92[FHJLMNP]"            // prices, and rates given as money
             + "):)([^\r\n]*)");
 
     /** A run of digits and commas; a single character class, so matching never backtracks. */
