@@ -145,7 +145,7 @@ final class RjeImporter {
             batch.entryCount += rows;
             batch.totalParsed++;
             String where = (file != null ? file.getName() + " " : "") + "#" + batch.totalParsed;
-            batch.formatErrors.addAll(FormatCheck.check(mt.getSwiftMessage(), where));
+            batch.formatErrors.addAll(FormatCheck.check(msg, where));
         } catch (Exception ex) {
             batch.errors++;
             String text = ex.getMessage();

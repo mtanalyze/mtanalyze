@@ -25,6 +25,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 public class NotificationPanel extends RoundedPanel {
 
@@ -35,6 +36,9 @@ public class NotificationPanel extends RoundedPanel {
         final String title;
         final String message;
         final String time;
+        /** Further lines below the message; a click on one calls {@code onClick} with its index. */
+        final List<String> links = new ArrayList<>();
+        IntConsumer onClick;
 
         Entry(Type type, String title, String message) {
             this.type    = type;
@@ -105,6 +109,30 @@ public class NotificationPanel extends RoundedPanel {
         entries.add(0, new Entry(type, title, message));
         refresh();
         if (onAdded != null) onAdded.run();
+    }
+
+    /**
+     * Adds a notification whose {@code links} (HTML without the surrounding tags) can be clicked;
+     * {@code onClick} gets the index of the clicked one. {@code message} follows the links.
+     */
+    public void addNotification(Type type, String title, List<String> links, String message, IntConsumer onClick) {
+        Entry entry = new Entry(type, title, message);
+        entry.links.addAll(links);
+        entry.onClick = onClick;
+        entries.add(0, entry);
+        refresh();
+        if (onAdded != null) onAdded.run();
+    }
+
+    private static JLabel link(String html, Runnable action) {
+        JLabel label = new JLabel("<html>" + html + "</html>");
+        label.setFont(label.getFont().deriveFont(Font.PLAIN, 12f));
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        label.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent ev) { action.run(); }
+        });
+        return label;
     }
 
     private void clearAll() {
@@ -192,6 +220,10 @@ public class NotificationPanel extends RoundedPanel {
 
         content.add(titleLbl);
         content.add(Box.createVerticalStrut(2));
+        for (int i = 0; i < e.links.size(); i++) {
+            int index = i;
+            content.add(link(e.links.get(i), () -> e.onClick.accept(index)));
+        }
         content.add(msgLbl);
         content.add(Box.createVerticalStrut(4));
         content.add(timeLbl);

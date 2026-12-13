@@ -32,6 +32,9 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.function.Function;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -55,6 +58,8 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
 
     private static final Highlighter.HighlightPainter PAINTER_MATCH =
             new DefaultHighlighter.DefaultHighlightPainter(new Color(255, 220, 0));
+    private static final Highlighter.HighlightPainter PAINTER_ERROR =
+        new DefaultHighlighter.DefaultHighlightPainter(new Color(201, 64, 64, 80));
     private static final Highlighter.HighlightPainter PAINTER_GOTO =
             new DefaultHighlighter.DefaultHighlightPainter(new Color(37, 133, 212, 90));
     private static final Highlighter.HighlightPainter PAINTER_CURRENT =
@@ -67,6 +72,8 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
     private final JButton        nextBtn;
     private final List<Object>   matchTags   = new ArrayList<>();
     private final List<Integer>  matchStarts = new ArrayList<>();
+    private final transient List<Object> errorTags = new ArrayList<>();
+    private transient Function<SwiftMessage, Collection<Integer>> errorLines = m -> Collections.emptyList();
     private transient Object gotoTag;
     private int currentMatch = -1;
 
@@ -148,8 +155,47 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
         });
     }
 
+    /** Which lines of a message, counted from 1, have a finding; these are marked. */
+    public void setErrorLines(Function<SwiftMessage, Collection<Integer>> errorLines) {
+        this.errorLines = errorLines;
+    }
+
+    private void showMessage(SwiftMessage message) {
+        showMessage(message.raw().message());
+        String text = documentText();
+        for (int line : errorLines.apply(message)) {
+            int start = lineStart(text, line);
+            int eol = text.indexOf('\n', start);
+            try {
+                errorTags.add(textPane.getHighlighter()
+                        .addHighlight(start, eol < 0 ? text.length() : eol, PAINTER_ERROR));
+            } catch (BadLocationException ignored) { /* positions come from document text */ }
+        }
+    }
+
+    private void clearErrorHighlights() {
+        for (Object tag : errorTags) textPane.getHighlighter().removeHighlight(tag);
+        errorTags.clear();
+    }
+
+    private String documentText() {
+        try {
+            return textPane.getDocument().getText(0, textPane.getDocument().getLength());
+        } catch (BadLocationException e) {
+            throw new IllegalStateException(e);   // the whole document is always a valid range
+        }
+    }
+
+    /** Where the given line, counted from 1, starts; the last line when there are fewer. */
+    private static int lineStart(String text, int line) {
+        int start = 0;
+        for (int i = 1; i < line && text.indexOf('\n', start) >= 0; i++) start = text.indexOf('\n', start) + 1;
+        return start;
+    }
+
     public void showMessage(String rawText) {
         clearGotoHighlight();
+        clearErrorHighlights();
         textPane.setText(rawText);
         textPane.setCaretPosition(0);
         SwingUtilities.invokeLater(() -> {
@@ -184,9 +230,20 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
         }
         if (target < 0 || target >= entries.size()) return;
 
-        int start = entries.get(target).start();
-        int eol   = text.indexOf('\n', start);
-        int end   = eol < 0 ? text.length() : eol;
+        select(text, entries.get(target).start());
+    }
+
+    /** Shows {@code message} with the given line of its text, counted from 1, selected. */
+    public void showLine(SwiftMessage message, int line) {
+        showMessage(message);
+        String text = documentText();
+        select(text, lineStart(text, line));
+    }
+
+    /** Selects, highlights and scrolls to the line starting at {@code start}. */
+    private void select(String text, int start) {
+        int eol = text.indexOf('\n', start);
+        int end = eol < 0 ? text.length() : eol;
         // after the card switch and panel expansion have been laid out
         SwingUtilities.invokeLater(() -> {
             textPane.requestFocusInWindow();
@@ -286,6 +343,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
 
     public void clear() {
         clearGotoHighlight();
+        clearErrorHighlights();
         textPane.setText("");
         clearSearchHighlights();
         matchStarts.clear();
@@ -298,7 +356,7 @@ public class SourcePanel extends RoundedPanel implements LineItemListener {
     // LineItemListener
     // -----------------------------------------------------------------------
 
-    @Override public void onSingleLineItem(LineItem entry, SwiftMessage message) { showMessage(message.raw().message()); }
+    @Override public void onSingleLineItem(LineItem entry, SwiftMessage message) { showMessage(message); }
     @Override public void onMultipleLineItems(List<LineItem> entries)           { clear(); }
     @Override public void onDeselect()                                     { clear(); }
 

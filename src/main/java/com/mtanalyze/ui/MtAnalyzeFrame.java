@@ -650,6 +650,9 @@ public class MtAnalyzeFrame extends JFrame {
             detailCtrl = new DetailPanelController(tagPanel, this::syncDetailMenuItems,
                     dict, config::getCopyFormat);
             JPanel detailCardPanel = detailCtrl.buildCardPanel();
+            detailCtrl.sourcePanel().setErrorLines(message -> FormatCheck.check(message, "").stream()
+                    .map(FormatCheck.Finding::line)
+                    .collect(Collectors.toSet()));
             selectionListeners.add(detailCtrl.sourcePanel());
             selectionListeners.add(detailCtrl.diffPanel());
 
@@ -972,15 +975,35 @@ public class MtAnalyzeFrame extends JFrame {
         private void notifyFormatErrors(ImportBatch batch) {
             int total = batch.formatErrors.size();
             if (total == 0) return;
-            String body = batch.formatErrors.stream()
-                .limit(MAX_FORMAT_ERROR_LINES)
-                .map(line -> line.replace("&", "&amp;").replace("<", "&lt;"))
-                .collect(Collectors.joining("<br>"));
-            if (total > MAX_FORMAT_ERROR_LINES) body += "<br>" + tr("format.errors.more", total - MAX_FORMAT_ERROR_LINES);
+            List<FormatCheck.Finding> shown = new ArrayList<>(
+                batch.formatErrors.subList(0, Math.min(total, MAX_FORMAT_ERROR_LINES)));
+            List<String> links = shown.stream()
+                .map(f -> "<u>" + escapeHtml(f.label()) + "</u>" + escapeHtml(f.text().substring(f.label().length())))
+                .collect(Collectors.toList());
+            String rest = total > shown.size() ? tr("format.errors.more", total - shown.size()) : "";
             detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.WARNING,
-                tr("format.errors.title", total), body);
+                tr("format.errors.title", total), links, rest, i -> showFinding(shown.get(i)));
             switchDetailCard(DetailPanelController.NOTIFICATIONS);
             detailCtrl.expandIfNeeded();
+        }
+
+        private String escapeHtml(String text) {
+            return text.replace("&", "&amp;").replace("<", "&lt;");
+        }
+
+        /** Selects the first row of the message, unless a filter hides it, and shows the line in its source. */
+        private void showFinding(FormatCheck.Finding finding) {
+            JTable table = lineItemPanel.getTable();
+            for (int row = 0; row < table.getRowCount(); row++) {
+                if (lineItemPanel.getMessageForRow(table.convertRowIndexToModel(row)) == finding.message()) {
+                    table.setRowSelectionInterval(row, row);
+                    table.scrollRectToVisible(table.getCellRect(row, 0, true));
+                    break;
+                }
+            }
+            switchDetailCard(DetailPanelController.EDITOR);
+            detailCtrl.expandIfNeeded();
+            detailCtrl.sourcePanel().showLine(finding.message(), finding.line());
         }
 
         private void notifyProwideLog(ImportBatch batch) {

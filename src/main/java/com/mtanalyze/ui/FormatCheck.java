@@ -17,6 +17,7 @@ package com.mtanalyze.ui;
 
 import static com.mtanalyze.util.I18n.tr;
 
+import com.mtanalyze.model.SwiftMessage;
 import com.mtanalyze.parser.TagPatterns;
 import com.prowidesoftware.swift.model.SwiftBlock1;
 import com.prowidesoftware.swift.model.SwiftBlock2;
@@ -25,6 +26,7 @@ import com.prowidesoftware.swift.model.Tag;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * The checks of a message while it is loaded: the lengths of the header blocks 1 and 2 and the
@@ -43,24 +45,69 @@ final class FormatCheck {
 
     private static final TagPatterns PATTERNS = new TagPatterns();
 
+    /** The start of a Block 4 field; no continuation line of a value starts like this. */
+    private static final Pattern FIELD_START = Pattern.compile("^:\\d{2}[A-Z]?:");
+
+    /** A place in a message: the line of its text, from 1, and how it is named in a finding. */
+    private static final class Place {
+        private final SwiftMessage message;
+        private final int line;
+        private final String label;
+
+        private Place(SwiftMessage message, String where, int line) {
+            this.message = message;
+            this.line = line;
+            this.label = tr("format.errors.at", where, String.valueOf(line));
+        }
+    }
+
+    /** One finding: its text, which starts with the label of the place it is about. */
+    static final class Finding {
+        private final Place place;
+        private final String text;
+
+        private Finding(Place place, String text) {
+            this.place = place;
+            this.text = text;
+        }
+
+        SwiftMessage message() { return place.message; }
+        int line()             { return place.line; }
+        String label()         { return place.label; }
+        String text()          { return text; }
+
+        @Override public String toString() { return text; }
+    }
+
     private FormatCheck() {}
 
-    /** The findings in {@code message}, each starting with {@code where}. */
-    static List<String> check(com.prowidesoftware.swift.model.SwiftMessage message, String where) {
-        List<String> findings = new ArrayList<>();
+    /**
+     * The findings in {@code msg}, each starting with {@code where} and the line of the message
+     * as the source view shows it.
+     */
+    static List<Finding> check(SwiftMessage msg, String where) {
+        com.prowidesoftware.swift.model.SwiftMessage message = msg.raw().getSwiftMessage();
+        List<Finding> findings = new ArrayList<>();
+        Place header = new Place(msg, where, 1);
         SwiftBlock1 b1 = message.getBlock1();
-        if (b1 != null) checkLength(findings, where, "Block 1", b1.getValue(), B1_LENGTH, B1_LENGTH);
+        if (b1 != null) checkLength(findings, header, "Block 1", b1.getValue(), B1_LENGTH, B1_LENGTH);
         SwiftBlock2 b2 = message.getBlock2();
         if (b2 != null) {
             int min = b2.isInput() ? B2_INPUT_MIN : B2_OUTPUT_LENGTH;
             int max = b2.isInput() ? B2_INPUT_MAX : B2_OUTPUT_LENGTH;
-            checkLength(findings, where, "Block 2", b2.getValue(), min, max);
+            checkLength(findings, header, "Block 2", b2.getValue(), min, max);
         }
         SwiftBlock4 b4 = message.getBlock4();
         if (b4 != null) {
-            for (Tag tag : b4.getTags()) checkTag(findings, where, tag);
+            List<Tag> tags = b4.getTags();
+            List<Integer> lines = fieldLines(msg.raw().message());
+            List<Place> places = new ArrayList<>(tags.size());
+            for (int i = 0; i < tags.size(); i++) {
+                places.add(i < lines.size() ? new Place(msg, where, lines.get(i)) : header);
+                checkTag(findings, places.get(i), tags.get(i));
+            }
             if (b2 != null && "535".equals(b2.getMessageType())) {
-                checkSafekeepingPlaces(findings, where, b4.getTags());
+                checkSafekeepingPlaces(findings, places, tags);
             }
         }
         return findings;
@@ -69,6 +116,8 @@ final class FormatCheck {
     /** A holding (sequence FIN) of an MT535 while its tags are read. */
     private static final class Holding {
         private String instrument = "";
+        /** Where the holding is: its 35B, or its start when it has none. */
+        private Place place;
         private boolean placeGiven;
         private boolean inBalance;
         private boolean balancePlaceGiven;
@@ -84,23 +133,26 @@ final class FormatCheck {
      * The T+1 recommendation: every holding names its place of safekeeping in {@code :94F::SAFE},
      * either for the whole holding or in each of its sub-balances (sequence SUBBAL).
      */
-    private static void checkSafekeepingPlaces(List<String> findings, String where, List<Tag> tags) {
+    private static void checkSafekeepingPlaces(List<Finding> findings, List<Place> places, List<Tag> tags) {
         Holding holding = null;
         int number = 0;
-        for (Tag tag : tags) {
+        for (int i = 0; i < tags.size(); i++) {
+            Tag tag = tags.get(i);
             String name = tag.getName();
             String value = tag.getValue() == null ? "" : tag.getValue().trim();
             if ("16R".equals(name) && "FIN".equals(value)) {
                 holding = new Holding();
+                holding.place = places.get(i);
                 number++;
             } else if (holding != null && "16S".equals(name) && "FIN".equals(value)) {
-                report(findings, where, holding, number);
+                report(findings, holding, number);
                 holding = null;
             } else if (holding != null) {
+                if ("35B".equals(name)) holding.place = places.get(i);
                 read(holding, name, value);
             }
         }
-        if (holding != null) report(findings, where, holding, number);   // FIN was not closed
+        if (holding != null) report(findings, holding, number);   // FIN was not closed
     }
 
     private static void read(Holding holding, String name, String value) {
@@ -119,24 +171,35 @@ final class FormatCheck {
         }
     }
 
-    private static void report(List<String> findings, String where, Holding holding, int number) {
+    private static void report(List<Finding> findings, Holding holding, int number) {
         if (holding.complete()) return;
         String instrument = holding.instrument.isEmpty() ? "FIN " + number : holding.instrument;
-        findings.add(tr("format.errors.safekeeping", where, instrument));
+        findings.add(new Finding(holding.place,
+                tr("format.errors.safekeeping", holding.place.label, instrument)));
     }
 
-    private static void checkTag(List<String> findings, String where, Tag tag) {
+    /** The line numbers, from 1, on which the fields of Block 4 start. */
+    private static List<Integer> fieldLines(String text) {
+        List<Integer> numbers = new ArrayList<>();
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (FIELD_START.matcher(lines[i]).find()) numbers.add(i + 1);
+        }
+        return numbers;
+    }
+
+    private static void checkTag(List<Finding> findings, Place place, Tag tag) {
         TagPatterns.Rule rule = PATTERNS.rule(tag.getName());
         if (rule == null || PATTERNS.isValid(tag.getName(), tag.getValue())) return;
         String value = tag.getValue() == null ? "" : tag.getValue().replace("\r", "").replace("\n", " / ");
-        findings.add(tr("format.errors.tag", where, tag.getName(), value, rule.format()));
+        findings.add(new Finding(place, tr("format.errors.tag", place.label, tag.getName(), value, rule.format())));
     }
 
-    private static void checkLength(List<String> findings, String where, String block, String value,
+    private static void checkLength(List<Finding> findings, Place place, String block, String value,
                                     int min, int max) {
         int length = value == null ? 0 : value.length();
         if (length >= min && length <= max) return;
         String expected = min == max ? String.valueOf(min) : min + "-" + max;
-        findings.add(tr("format.errors.header", where, block, length, expected));
+        findings.add(new Finding(place, tr("format.errors.header", place.label, block, length, expected)));
     }
 }

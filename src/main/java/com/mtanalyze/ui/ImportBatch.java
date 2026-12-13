@@ -28,7 +28,7 @@ final class ImportBatch {
     final Set<String>        knownKeys     = new HashSet<>();
     final List<String>       prowideLog    = new ArrayList<>();
     /** Findings of {@link FormatCheck} in the loaded messages. */
-    final List<String>       formatErrors  = new ArrayList<>();
+    final List<FormatCheck.Finding> formatErrors  = new ArrayList<>();
     /** MT type numbers to include (e.g. "536", "548"). Empty = no filter = all types. */
     int     entryCount;
     int     totalParsed;
