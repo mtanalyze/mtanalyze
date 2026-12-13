@@ -21,11 +21,16 @@ import java.util.regex.Pattern;
 /**
  * Masks the references of the sender ({@code :20C::SEME}), of the related message
  * ({@code :20C::RELA}) and of the previous one ({@code :20C::PREV}): every letter and digit becomes {@code X}. The keyword {@code NONREF},
- * which stands for "no reference", is kept.
+ * which stands for "no reference", is kept. In the safekeeping account ({@code :97A::SAFE},
+ * {@code :97B::SAFE}) every digit becomes {@code 9}; letters and the account type code are kept.
  */
 public final class ReferenceMasker {
 
     private static final Pattern FIELD = Pattern.compile("(?m)^(:20C::(?:SEME|RELA|PREV)//)([^\r\n]*)");
+
+    /** A safekeeping account: everything up to the account number, then the number. */
+    private static final Pattern SAFE_ACCOUNT = Pattern.compile(
+            "(?m)^(:97A::SAFE//|:97B::SAFE/[A-Z0-9]{0,8}/[A-Z0-9]{4}/)([^\r\n]*)");
 
     private ReferenceMasker() {}
 
@@ -36,6 +41,17 @@ public final class ReferenceMasker {
             String reference = m.group(2);
             if (!"NONREF".equals(reference.trim())) reference = reference.replaceAll("[A-Za-z0-9]", "X");
             m.appendReplacement(out, Matcher.quoteReplacement(m.group(1) + reference));
+        }
+        m.appendTail(out);
+        return maskAccounts(out.toString());
+    }
+
+    private static String maskAccounts(String message) {
+        Matcher m = SAFE_ACCOUNT.matcher(message);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String account = m.group(2).replaceAll("\\d", "9");
+            m.appendReplacement(out, Matcher.quoteReplacement(m.group(1) + account));
         }
         m.appendTail(out);
         return out.toString();
