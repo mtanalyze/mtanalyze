@@ -47,19 +47,22 @@ public final class FrameMenuBar {
         private final JRadioButtonMenuItem menuTags;
         private final JRadioButtonMenuItem menuSource;
         private final JRadioButtonMenuItem menuComponents;
+        private final JRadioButtonMenuItem menuCompare;
 
         public Items(JMenuBar menuBar,
                 JButton searchButton,
                 JRadioButtonMenuItem menuNotifications,
                 JRadioButtonMenuItem menuTags,
                 JRadioButtonMenuItem menuSource,
-                JRadioButtonMenuItem menuComponents) {
+                JRadioButtonMenuItem menuComponents,
+                JRadioButtonMenuItem menuCompare) {
             this.menuBar = menuBar;
             this.searchButton = searchButton;
             this.menuNotifications = menuNotifications;
             this.menuTags = menuTags;
             this.menuSource = menuSource;
             this.menuComponents = menuComponents;
+            this.menuCompare = menuCompare;
         }
 
         public JMenuBar menuBar() { return menuBar; }
@@ -68,6 +71,7 @@ public final class FrameMenuBar {
         public JRadioButtonMenuItem menuTags() { return menuTags; }
         public JRadioButtonMenuItem menuSource() { return menuSource; }
         public JRadioButtonMenuItem menuComponents() { return menuComponents; }
+        public JRadioButtonMenuItem menuCompare() { return menuCompare; }
     }
 
     // -----------------------------------------------------------------------
@@ -127,21 +131,25 @@ public final class FrameMenuBar {
         private final Runnable onShowTags;
         private final Runnable onShowSource;
         private final Runnable onShowComponents;
+        private final Runnable onShowCompare;
 
         public ViewActions(Runnable onShowNotifications,
                 Runnable onShowTags,
                 Runnable onShowSource,
-                Runnable onShowComponents) {
+                Runnable onShowComponents,
+                Runnable onShowCompare) {
             this.onShowNotifications = onShowNotifications;
             this.onShowTags = onShowTags;
             this.onShowSource = onShowSource;
             this.onShowComponents = onShowComponents;
+            this.onShowCompare = onShowCompare;
         }
 
         public Runnable onShowNotifications() { return onShowNotifications; }
         public Runnable onShowTags() { return onShowTags; }
         public Runnable onShowSource() { return onShowSource; }
         public Runnable onShowComponents() { return onShowComponents; }
+        public Runnable onShowCompare() { return onShowCompare; }
     }
 
     public static final class Callbacks {
@@ -206,11 +214,17 @@ public final class FrameMenuBar {
         menuComponents.setAccelerator(KeyStroke.getKeyStroke("ctrl 6"));
         menuComponents.addActionListener(e -> cb.view().onShowComponents().run());
 
+        JRadioButtonMenuItem menuCompare = new JRadioButtonMenuItem(tr("detail.diff"));
+        menuCompare.setIcon(ToolbarIcons.diffIcon());
+        menuCompare.setAccelerator(KeyStroke.getKeyStroke("ctrl 7"));
+        menuCompare.addActionListener(e -> cb.view().onShowCompare().run());
+
         ButtonGroup detailViewGroup = new ButtonGroup();
         detailViewGroup.add(menuNotifications);
         detailViewGroup.add(menuTags);
         detailViewGroup.add(menuComponents);
         detailViewGroup.add(menuSource);
+        detailViewGroup.add(menuCompare);
         menuTags.setSelected(true);
 
         JMenu viewMenu = new JMenu(tr("menu.view"));
@@ -218,6 +232,7 @@ public final class FrameMenuBar {
         viewMenu.add(menuTags);
         viewMenu.add(menuComponents);
         viewMenu.add(menuSource);
+        viewMenu.add(menuCompare);
 
         // ── Help menu ─────────────────────────────────────────────────────
         JMenuItem helpItem = new JMenuItem(tr("menu.helpItem"), ToolbarIcons.menuHelp());
@@ -249,7 +264,7 @@ public final class FrameMenuBar {
 
         return new Items(menuBar,
             searchBtn,
-            menuNotifications, menuTags, menuSource, menuComponents);
+            menuNotifications, menuTags, menuSource, menuComponents, menuCompare);
     }
 
     // -----------------------------------------------------------------------

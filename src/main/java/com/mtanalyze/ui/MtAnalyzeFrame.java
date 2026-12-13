@@ -107,6 +107,7 @@ public class MtAnalyzeFrame extends JFrame {
     private JRadioButtonMenuItem menuTags;
     private JRadioButtonMenuItem menuSource;
     private JRadioButtonMenuItem menuComponents;
+    private JRadioButtonMenuItem menuCompare;
 
     private static final String ERROR_TITLE         = tr("common.error");
 
@@ -143,6 +144,7 @@ public class MtAnalyzeFrame extends JFrame {
         menuTags             = items.menuTags();
         menuSource           = items.menuSource();
         menuComponents       = items.menuComponents();
+        menuCompare          = items.menuCompare();
     }
 
     private FrameMenuBar.Callbacks createMenuCallbacks() {
@@ -163,7 +165,8 @@ public class MtAnalyzeFrame extends JFrame {
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.NOTIFICATIONS)),
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.INSPECTOR)),
             () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.EDITOR)),
-            () -> withActiveTab(LineItemTab::switchToComponents)
+            () -> withActiveTab(LineItemTab::switchToComponents),
+            () -> withActiveTab(t -> t.switchDetailCard(DetailPanelController.COMPARE))
         );
         return new FrameMenuBar.Callbacks(app, this::populateEditMenu, view);
     }
@@ -644,9 +647,11 @@ public class MtAnalyzeFrame extends JFrame {
 
             JPanel lineItemsPanel = lineItemPanel.buildContentPanel();
 
-            detailCtrl = new DetailPanelController(tagPanel, this::syncDetailMenuItems);
+            detailCtrl = new DetailPanelController(tagPanel, this::syncDetailMenuItems,
+                    dict, config::getCopyFormat);
             JPanel detailCardPanel = detailCtrl.buildCardPanel();
             selectionListeners.add(detailCtrl.sourcePanel());
+            selectionListeners.add(detailCtrl.diffPanel());
 
             JSplitPane innerSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, lineItemsPanel, detailCardPanel);
             innerSplit.setResizeWeight(0.65);
@@ -1015,6 +1020,7 @@ public class MtAnalyzeFrame extends JFrame {
             if (menuTags          != null) menuTags         .setSelected(tagsActive);
             if (menuSource        != null) menuSource       .setSelected(DetailPanelController.EDITOR.equals(card));
             if (menuComponents    != null) menuComponents   .setSelected(compActive);
+            if (menuCompare       != null) menuCompare      .setSelected(DetailPanelController.COMPARE.equals(card));
         }
 
         private void deactivateComponents(boolean rebuildModel) {
@@ -1031,6 +1037,7 @@ public class MtAnalyzeFrame extends JFrame {
                 if (menuNotifications != null) menuNotifications.setSelected(false);
                 if (menuTags          != null) menuTags         .setSelected(false);
                 if (menuSource        != null) menuSource       .setSelected(false);
+                if (menuCompare       != null) menuCompare      .setSelected(false);
                 if (menuComponents    != null) menuComponents   .setSelected(true);
             }
             tagPanel.setComponentsButtonSelected(true);

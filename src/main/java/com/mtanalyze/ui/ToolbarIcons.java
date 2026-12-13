@@ -453,6 +453,33 @@ public final class ToolbarIcons {
         };
     }
 
+    public static Icon menuDiff() {
+        return makeMenuIcon((g, c) -> {
+            g.setColor(c);
+            g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawRoundRect(1, 2, 5, 12, 1, 1);
+            g.drawLine(2, 6, 5, 6); g.drawLine(2, 9, 5, 9);
+            g.drawRoundRect(10, 2, 5, 12, 1, 1);
+            g.drawLine(11, 6, 14, 6); g.drawLine(11, 9, 14, 9); g.drawLine(11, 11, 13, 11);
+            g.drawLine(7, 6, 9, 6);
+            g.fillPolygon(new int[]{7, 9, 7}, new int[]{4, 6, 8}, 3);
+            g.drawLine(7, 10, 9, 10);
+            g.fillPolygon(new int[]{9, 7, 9}, new int[]{8, 10, 12}, 3);
+        });
+    }
+
+    public static Icon diffIcon() {
+        return makeThemedIcon((g2, c, x, y) -> {
+            g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawRect(x + 1, y + 3, 7, 14);
+            g2.drawRect(x + 12, y + 3, 7, 14);
+            g2.setColor(new Color(200, 60, 60));
+            g2.fillRect(x + 13, y + 8, 6, 3);
+            g2.setColor(c.getForeground());
+            g2.drawLine(x + 9, y + 10, x + 11, y + 10);
+        });
+    }
+
     public static Icon sourceIcon() {
         return makeThemedIcon((g2, c, x, y) -> {
             g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

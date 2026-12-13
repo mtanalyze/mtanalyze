@@ -17,6 +17,9 @@ package com.mtanalyze.ui;
 
 import static com.mtanalyze.util.I18n.tr;
 
+import com.mtanalyze.config.CopyFormat;
+import com.mtanalyze.parser.HintDictionary;
+import com.mtanalyze.ui.view.DiffPanel;
 import com.mtanalyze.ui.view.NotificationPanel;
 import com.mtanalyze.ui.view.SourcePanel;
 import com.mtanalyze.ui.view.TagView;
@@ -24,12 +27,14 @@ import com.mtanalyze.ui.view.TagView;
 import javax.swing.*;
 import java.awt.*;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 class DetailPanelController {
 
     static final String INSPECTOR     = "inspector";
     static final String EDITOR        = "editor";
     static final String NOTIFICATIONS = "notifications";
+    static final String COMPARE       = "compare";
 
     private static final int    MIN_WIDTH           = 380;
     private static final String LABEL_NOTIFICATIONS = tr("detail.notifications");
@@ -37,6 +42,7 @@ class DetailPanelController {
 
     private final TagView                    tagPanel;
     private final BiConsumer<Boolean,Boolean> onMenuSync;
+    private final DiffPanel                  diffPanel;
 
     private boolean collapsed  = false;
     private String  activeCard = INSPECTOR;
@@ -49,11 +55,14 @@ class DetailPanelController {
     private ToolWindowButton notifBtn;
     private ToolWindowButton tagBtn;
     private ToolWindowButton editorBtn;
+    private ToolWindowButton compareBtn;
 
     private JSplitPane split;
 
-    DetailPanelController(TagView tagPanel, BiConsumer<Boolean, Boolean> onMenuSync) {
+    DetailPanelController(TagView tagPanel, BiConsumer<Boolean, Boolean> onMenuSync,
+                          HintDictionary dict, Supplier<CopyFormat> copyFormat) {
         this.tagPanel    = tagPanel;
+        this.diffPanel   = new DiffPanel(dict, copyFormat);
         this.onMenuSync  = onMenuSync;
     }
 
@@ -78,6 +87,7 @@ class DetailPanelController {
         cardPanel.add(sourcePanel, EDITOR);
         cardPanel.add(FrameLayout.withHeaderButtons(notificationPanel,
                 notificationPanel.getClearAllButton()), NOTIFICATIONS);
+        cardPanel.add(diffPanel, COMPARE);
         return cardPanel;
     }
 
@@ -85,6 +95,7 @@ class DetailPanelController {
         notifBtn   = new ToolWindowButton(LABEL_NOTIFICATIONS, ToolbarIcons.notificationIcon());
         tagBtn     = new ToolWindowButton(tr("detail.tags"),              ToolbarIcons.tagsIcon());
         editorBtn  = new ToolWindowButton(LABEL_SOURCE,        ToolbarIcons.sourceIcon());
+        compareBtn = new ToolWindowButton(tr("detail.diff"),      ToolbarIcons.diffIcon());
         notifBtn  .setSelected(false);
         tagBtn    .setSelected(false);
         editorBtn .setSelected(false);
@@ -102,9 +113,15 @@ class DetailPanelController {
             else { tagBtn.setSelected(false); collapse(); }
         });
 
+        compareBtn.setSelected(false);
+        compareBtn.addActionListener(e -> {
+            if (compareBtn.isSelected()) showCard(COMPARE);
+            else collapse();
+        });
+
         FrameToolbars.styleDetailButton(editorBtn);
         return FrameToolbars.buildDetailRight(FrameToolbars.separatorBorder(true),
-                notifBtn, tagBtn, tagPanel.componentsToggle(), editorBtn);
+                notifBtn, tagBtn, tagPanel.componentsToggle(), editorBtn, compareBtn);
     }
 
     void setSplit(JSplitPane split) { this.split = split; }
@@ -131,6 +148,7 @@ class DetailPanelController {
         if (tagBtn     != null) tagBtn    .setSelected(false);
         if (editorBtn  != null) editorBtn .setSelected(false);
         if (notifBtn   != null) notifBtn  .setSelected(false);
+        if (compareBtn != null) compareBtn.setSelected(false);
         if (cardLayout != null && cardPanel != null) cardLayout.show(cardPanel, INSPECTOR);
     }
 
@@ -156,12 +174,14 @@ class DetailPanelController {
 
     NotificationPanel notificationPanel() { return notificationPanel; }
     SourcePanel       sourcePanel()       { return sourcePanel; }
+    DiffPanel         diffPanel()         { return diffPanel; }
 
     // -----------------------------------------------------------------------
 
     private void updateTwButtons(String card) {
         if (tagBtn     != null) tagBtn    .setSelected(INSPECTOR.equals(card));
         if (editorBtn  != null) editorBtn .setSelected(EDITOR.equals(card));
+        if (compareBtn != null) compareBtn.setSelected(COMPARE.equals(card));
         if (notifBtn   != null) {
             notifBtn.setSelected(NOTIFICATIONS.equals(card));
             if (NOTIFICATIONS.equals(card)) notifBtn.setBadge(false);
@@ -177,6 +197,7 @@ class DetailPanelController {
         tagBtn.setSelected(expanded && tagsActive);
         if (editorBtn  != null) editorBtn .setSelected(expanded && EDITOR.equals(activeCard));
         tagPanel.setComponentsButtonSelected(expanded && compActive);
+        if (compareBtn != null) compareBtn.setSelected(expanded && COMPARE.equals(activeCard));
         if (notifBtn   != null) notifBtn  .setSelected(expanded && NOTIFICATIONS.equals(activeCard));
         onMenuSync.accept(tagsActive, compActive);
     }
