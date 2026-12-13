@@ -17,9 +17,6 @@ Ein Open-Source-Desktop-Werkzeug zum Anzeigen von SWIFT-MT-Dateien.
 - **Bedeutung der Felder auf einen Blick** — Tooltips erklären Tags, Qualifier, Komponenten und Qualifier-Werte mit der Beschreibung aus ISO 15022.
 - **Filter** — Auswahllisten der Werte pro Spalte.
 - **Detailbereich** — Tags und Komponenten der ausgewählten Position, Quelltext und ein Protokoll der Meldungen.
-- **SWIFT-Dateien mit oder ohne Header** — SWIFT-Dateien mit Header öffnen oder hineinziehen, oder eine SWIFT-Datei ohne Header einfügen: Ihr Header entsteht aus Nachrichtentyp, Richtung (Input oder Output) sowie Sender- und Empfänger-BIC, ausgewählt aus einer BIC-Liste in den Einstellungen.
-- **Kopieren nach Excel** — die sichtbare Tabelle tabulatorgetrennt kopieren, mit Zahlen im Dezimaltrennzeichen Ihres Excel.
-- **Beträge und Stückzahlen maskieren** — jede Ziffer in den Feldern 19x und 36x aller Nachrichten eines Tabs durch 9 ersetzen, zum Beispiel um Testdaten weiterzugeben.
 - **Deutsch und Englisch** — die Sprache der Oberfläche in den Einstellungen wählen.
 
 ---

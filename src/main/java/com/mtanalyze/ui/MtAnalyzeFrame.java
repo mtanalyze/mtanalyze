@@ -22,6 +22,7 @@ import com.mtanalyze.model.LineItem;
 import com.mtanalyze.model.LineItemListener;
 import com.mtanalyze.model.SwiftMessage;
 import com.mtanalyze.config.SystemConfig;
+import com.mtanalyze.parser.TagTable;
 import com.mtanalyze.parser.HintDictionary;
 import com.mtanalyze.parser.AmountMasker;
 import com.mtanalyze.ui.view.NotificationPanel;
@@ -38,6 +39,8 @@ import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -56,6 +59,7 @@ public class MtAnalyzeFrame extends JFrame {
     private static final String GITHUB_URL               = "https://github.com/mtanalyze/mtanalyze";
     private static final String DEVELOPER_URL            = "https://www.linkedin.com/in/ralfschwarz/";
     private static final String MENU_PASTE              = tr("common.paste");
+    private static final String SAVE_TITLE               = "save.title";
     private static final String UNTITLED                = tr("common.untitled");
 
     // -----------------------------------------------------------------------
@@ -139,10 +143,14 @@ public class MtAnalyzeFrame extends JFrame {
     }
 
     private FrameMenuBar.Callbacks createMenuCallbacks() {
-        FrameMenuBar.AppActions app = new FrameMenuBar.AppActions(
+        FrameMenuBar.FileActions file = new FrameMenuBar.FileActions(
             this::openNewTab,
             this::onOpenFile,
-            () -> closeTab(tabs.getSelectedIndex()),
+            () -> withActiveTab(LineItemTab::save),
+            () -> closeTab(tabs.getSelectedIndex())
+        );
+        FrameMenuBar.AppActions app = new FrameMenuBar.AppActions(
+            file,
             this::showSettings,
             this::showSearchPopup,
             () -> HelpDialog.show(this),
@@ -793,6 +801,42 @@ public class MtAnalyzeFrame extends JFrame {
             }
         }
 
+        /** Writes all messages of this tab, filtered rows included, {@code $}-separated to an RJE file. */
+        void save() {
+            List<SwiftMessage> msgs = lineItemPanel.getLoadedMessages();
+            if (msgs.isEmpty()) {
+                JOptionPane.showMessageDialog(MtAnalyzeFrame.this, tr("save.empty"),
+                        tr(SAVE_TITLE), JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            File file = chooseSaveFile();
+            if (file == null) return;
+            String rje = msgs.stream().map(m -> m.raw().message()).collect(Collectors.joining("$"));
+            try {
+                Files.write(file.toPath(), rje.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException ex) {
+                fileError("error.saving", ex);
+                return;
+            }
+            PREFS.put(PREF_LAST_FILE, file.getAbsolutePath());
+            updateTitle(file.getName());
+            setStatus(tr("save.status", file.getAbsolutePath()));
+            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.INFO, tr("save.notification"),
+                tr("load.detail", file.getName(), messageCount(msgs.size())));
+        }
+
+        /** The file to save to, {@code .rje} added when no extension was typed; {@code null} when cancelled. */
+        private File chooseSaveFile() {
+            JFileChooser fc = createSwiftFileChooser(tr(SAVE_TITLE));
+            if (fc.showSaveDialog(MtAnalyzeFrame.this) != JFileChooser.APPROVE_OPTION) return null;
+            File file = fc.getSelectedFile();
+            if (file.getName().indexOf('.') < 0) file = new File(file.getParentFile(), file.getName() + ".rje");
+            if (file.exists() && JOptionPane.showConfirmDialog(MtAnalyzeFrame.this,
+                    tr("save.overwrite", file.getName()), tr(SAVE_TITLE),
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return null;
+            return file;
+        }
+
         /** Appends the messages of an RJE file to this tab; returns whether any message was added. */
         boolean appendFile(File file) {
             try {
@@ -807,13 +851,16 @@ public class MtAnalyzeFrame extends JFrame {
         }
 
         /**
-         * Appends pasted text: RJE content (complete messages) as is, a bare Block 4 wrapped into a
-         * message with the configured BICs after asking for its type.
+         * Appends pasted text: RJE content (complete messages) as is, a bare Block 4 or a field
+         * table (Tag, Qualifier, Wert) wrapped into a message with the configured BICs after
+         * asking for its type.
          * Returns the number parsed, -1 on errors only, 0 if empty or cancelled.
          */
-        int appendFromContent(String content) {
-            String text = content.trim();
+        int appendFromContent(String pasted) {
+            String text = pasted.trim();
             if (!text.contains("{1:")) {
+                String table = TagTable.toBlock4(text);
+                if (table != null) text = table;
                 Block4Header header = promptBlock4Header();
                 if (header == null) return 0;
                 text = RjeImporter.wrapBlock4(text, header.mtType(), header.sender(), header.receiver(), header.direction());

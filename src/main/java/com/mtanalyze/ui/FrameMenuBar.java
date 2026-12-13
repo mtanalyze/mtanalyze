@@ -29,6 +29,11 @@ import java.util.function.Consumer;
  */
 public final class FrameMenuBar {
 
+    private static final String MT_HANDBOOK_URL =
+        "https://www2.swift.com/knowledgecentre/products/Standards%20MT/publications";
+    private static final String MARKET_PRACTICES_URL =
+        "https://www.smpg.info/market-practices-and-documents-0";
+
     private FrameMenuBar() {}
 
     // -----------------------------------------------------------------------
@@ -69,34 +74,48 @@ public final class FrameMenuBar {
     // Callbacks – everything the frame supplies
     // -----------------------------------------------------------------------
 
-    public static final class AppActions {
+    public static final class FileActions {
         private final Runnable onNewTab;
         private final Runnable onOpenFile;
+        private final Runnable onSaveTab;
         private final Runnable onCloseTab;
+
+        public FileActions(Runnable onNewTab,
+                Runnable onOpenFile,
+                Runnable onSaveTab,
+                Runnable onCloseTab) {
+            this.onNewTab = onNewTab;
+            this.onOpenFile = onOpenFile;
+            this.onSaveTab = onSaveTab;
+            this.onCloseTab = onCloseTab;
+        }
+
+        public Runnable onNewTab() { return onNewTab; }
+        public Runnable onOpenFile() { return onOpenFile; }
+        public Runnable onSaveTab() { return onSaveTab; }
+        public Runnable onCloseTab() { return onCloseTab; }
+    }
+
+    public static final class AppActions {
+        private final FileActions file;
         private final Runnable onShowSettings;
         private final Runnable onShowSearchPopup;
         private final Runnable onHelp;
         private final Runnable onAbout;
 
-        public AppActions(Runnable onNewTab,
-                Runnable onOpenFile,
-                Runnable onCloseTab,
+        public AppActions(FileActions file,
                 Runnable onShowSettings,
                 Runnable onShowSearchPopup,
                 Runnable onHelp,
                 Runnable onAbout) {
-            this.onNewTab = onNewTab;
-            this.onOpenFile = onOpenFile;
-            this.onCloseTab = onCloseTab;
+            this.file = file;
             this.onShowSettings = onShowSettings;
             this.onShowSearchPopup = onShowSearchPopup;
             this.onHelp = onHelp;
             this.onAbout = onAbout;
         }
 
-        public Runnable onNewTab() { return onNewTab; }
-        public Runnable onOpenFile() { return onOpenFile; }
-        public Runnable onCloseTab() { return onCloseTab; }
+        public FileActions file() { return file; }
         public Runnable onShowSettings() { return onShowSettings; }
         public Runnable onShowSearchPopup() { return onShowSearchPopup; }
         public Runnable onHelp() { return onHelp; }
@@ -152,14 +171,15 @@ public final class FrameMenuBar {
         // ── File menu ─────────────────────────────────────────────────────
         JMenu fileMenu = new JMenu(tr("menu.file"));
 
-        JMenuItem newTabItem = item(tr("menu.new"), ToolbarIcons.menuNewTab(), "ctrl N", cb.app().onNewTab());
+        JMenuItem newTabItem = item(tr("menu.new"), ToolbarIcons.menuNewTab(), "ctrl N", cb.app().file().onNewTab());
 
-        JMenuItem openMtItem = item(tr("menu.open"), ToolbarIcons.menuImportFile(), "ctrl O", cb.app().onOpenFile());
+        JMenuItem openMtItem = item(tr("menu.open"), ToolbarIcons.menuImportFile(), "ctrl O", cb.app().file().onOpenFile());
 
         fileMenu.add(newTabItem);
         fileMenu.addSeparator();
         fileMenu.add(openMtItem);
-        fileMenu.add(item(tr("menu.close"), ToolbarIcons.menuClose(), "ctrl W", cb.app().onCloseTab()));
+        fileMenu.add(item(tr("menu.save"), ToolbarIcons.menuSave(), "ctrl S", cb.app().file().onSaveTab()));
+        fileMenu.add(item(tr("menu.close"), ToolbarIcons.menuClose(), "ctrl W", cb.app().file().onCloseTab()));
         fileMenu.addSeparator();
         fileMenu.add(item(tr("menu.settings"), ToolbarIcons.menuSettings(), null, cb.app().onShowSettings()));
         fileMenu.addSeparator();
@@ -206,6 +226,8 @@ public final class FrameMenuBar {
 
         JMenu helpMenu = new JMenu(tr("menu.help"));
         helpMenu.add(helpItem);
+        helpMenu.add(item(tr("menu.mtHandbook"), null, null, () -> browse(MT_HANDBOOK_URL)));
+        helpMenu.add(item(tr("menu.marketPractices"), null, null, () -> browse(MARKET_PRACTICES_URL)));
         helpMenu.addSeparator();
         helpMenu.add(item(tr("menu.about"), ToolbarIcons.menuAbout(), null, cb.app().onAbout()));
 
@@ -242,6 +264,14 @@ public final class FrameMenuBar {
             @Override public void menuCanceled(MenuEvent e)   { /* nothing to do on cancel */ }
         });
         return menu;
+    }
+
+    private static void browse(String url) {
+        try {
+            java.awt.Desktop.getDesktop().browse(new java.net.URI(url));
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(null, ex.getMessage());
+        }
     }
 
     private static JMenuItem item(String text, Icon icon, String accel, Runnable action) {

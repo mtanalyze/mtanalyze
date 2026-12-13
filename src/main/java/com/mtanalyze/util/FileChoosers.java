@@ -16,6 +16,7 @@
 package com.mtanalyze.util;
 
 import javax.swing.JFileChooser;
+import javax.swing.UIManager;
 import javax.swing.filechooser.FileSystemView;
 import java.io.File;
 
@@ -38,7 +39,19 @@ public final class FileChoosers {
 
     /** A chooser anchored at {@link #safeStartDirectory()}. */
     public static JFileChooser create() {
+        disableShellFolders();
         return new JFileChooser(safeStartDirectory());
+    }
+
+    /**
+     * Makes the Windows chooser UI use plain {@link File} paths instead of shell
+     * folders. The UI otherwise resolves "Personal" for its places bar even when a
+     * start directory is given, which logs the warning described above if
+     * Documents is redirected to an unreachable location. Must run before the
+     * chooser is constructed.
+     */
+    private static void disableShellFolders() {
+        UIManager.put("FileChooser.useShellFolder", Boolean.FALSE);
     }
 
     /**
@@ -47,6 +60,7 @@ public final class FileChoosers {
      * directory.
      */
     public static JFileChooser create(File directory) {
+        disableShellFolders();
         return new JFileChooser(
             directory != null && directory.isDirectory() ? directory : safeStartDirectory());
     }

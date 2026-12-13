@@ -17,9 +17,6 @@ An open-source desktop tool for viewing SWIFT MT files.
 - **Field meaning at a glance** — tooltips explain tags, qualifiers, components and qualifier values with the ISO 15022 description.
 - **Filters** — dropdown value lists per column.
 - **Detail panel** — Tags and Components of the selected line item, Source text, and a Notifications log.
-- **SWIFT files with or without header** — open or drop SWIFT files with header, or paste a SWIFT file without header: its header is created from the message type, the direction (input or output) and the sender and receiver BICs, picked from a BIC list kept in Settings.
-- **Copy to Excel** — copy the visible table tab-separated, with numbers in the decimal separator of your Excel.
-- **Mask amounts and quantities** — replace every digit in the fields 19x and 36x of all messages in a tab with 9, for example to share test data.
 - **English and German** — choose the language of the user interface in Settings.
 
 ---

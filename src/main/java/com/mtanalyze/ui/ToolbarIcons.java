@@ -364,6 +364,16 @@ public final class ToolbarIcons {
         });
     }
 
+    public static Icon menuSave() {
+        return makeMenuIcon((g, c) -> {
+            g.setColor(c);
+            g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawPolygon(new int[]{2, 11, 14, 14, 2}, new int[]{2, 2, 5, 14, 14}, 5);
+            g.drawRect(5, 2, 5, 3);
+            g.drawRect(4, 9, 8, 5);
+        });
+    }
+
     public static Icon menuSettings() {
         return makeMenuIcon((g, c) -> {
             g.setColor(c);
