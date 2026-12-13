@@ -61,6 +61,7 @@ public class MtAnalyzeFrame extends JFrame {
     private static final String GITHUB_URL               = "https://github.com/mtanalyze/mtanalyze";
     private static final String DEVELOPER_URL            = "https://www.linkedin.com/in/ralfschwarz/";
     private static final String MENU_PASTE              = tr("common.paste");
+    private static final int    MAX_FORMAT_ERROR_LINES   = 20;
     private static final String SAVE_TITLE               = "save.title";
     private static final String UNTITLED                = tr("common.untitled");
 
@@ -963,7 +964,22 @@ public class MtAnalyzeFrame extends JFrame {
                 tr("parse.errors.message", errors));
         }
 
+        private void notifyFormatErrors(ImportBatch batch) {
+            int total = batch.formatErrors.size();
+            if (total == 0) return;
+            String body = batch.formatErrors.stream()
+                .limit(MAX_FORMAT_ERROR_LINES)
+                .map(line -> line.replace("&", "&amp;").replace("<", "&lt;"))
+                .collect(Collectors.joining("<br>"));
+            if (total > MAX_FORMAT_ERROR_LINES) body += "<br>" + tr("format.errors.more", total - MAX_FORMAT_ERROR_LINES);
+            detailCtrl.notificationPanel().addNotification(NotificationPanel.Type.WARNING,
+                tr("format.errors.title", total), body);
+            switchDetailCard(DetailPanelController.NOTIFICATIONS);
+            detailCtrl.expandIfNeeded();
+        }
+
         private void notifyProwideLog(ImportBatch batch) {
+            notifyFormatErrors(batch);
             if (batch.prowideLog.isEmpty()) return;
             String body = "<html>" + String.join("<br>", batch.prowideLog) + "</html>";
             NotificationPanel.Type type = batch.prowideLog.stream()
