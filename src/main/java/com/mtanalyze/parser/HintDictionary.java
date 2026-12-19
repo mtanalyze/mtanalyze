@@ -154,9 +154,9 @@ public final class HintDictionary {
     }
 
     @FunctionalInterface
-    private interface RowConsumer { void accept(String[] cols); }
+    interface RowConsumer { void accept(String[] cols); }
 
-    private static void loadCsvFromFileOrResource(String resource, int minCols, RowConsumer consumer) {
+    static void loadCsvFromFileOrResource(String resource, int minCols, RowConsumer consumer) {
         String fileName = resource.startsWith("/") ? resource.substring(1) : resource;
         File userFile = new File(System.getProperty("user.home"), ".mtanalyze/" + fileName);
         if (userFile.isFile()) {

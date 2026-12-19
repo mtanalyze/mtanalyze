@@ -18,14 +18,19 @@ package com.mtanalyze.ui;
 import static com.mtanalyze.util.I18n.tr;
 
 import com.mtanalyze.model.SwiftMessage;
+import com.mtanalyze.parser.QualifierRules;
 import com.mtanalyze.parser.TagPatterns;
 import com.prowidesoftware.swift.model.SwiftBlock1;
 import com.prowidesoftware.swift.model.SwiftBlock2;
 import com.prowidesoftware.swift.model.SwiftBlock4;
 import com.prowidesoftware.swift.model.Tag;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -44,6 +49,12 @@ final class FormatCheck {
     private static final int B2_OUTPUT_LENGTH = 47;
 
     private static final TagPatterns PATTERNS = new TagPatterns();
+    private static final QualifierRules QUALIFIER_RULES = new QualifierRules();
+    /** The message types whose qualifiers are checked and whose data source schemes are pointed out. */
+    private static final Set<String> SCHEME_MESSAGES = new java.util.HashSet<>(java.util.Arrays.asList("535", "536", "537"));
+
+    /** The qualifier, the issuer and the code at the start of a field value: {@code :SAFE//CUST}. */
+    private static final Pattern QUALIFIED = Pattern.compile("^:([A-Z0-9]{4})/([^/\\r\\n]*)/([^/\\r\\n]*)");
 
     /** The start of a Block 4 field; no continuation line of a value starts like this. */
     private static final Pattern FIELD_START = Pattern.compile("^:\\d{2}[A-Z]?:");
@@ -89,28 +100,44 @@ final class FormatCheck {
         com.prowidesoftware.swift.model.SwiftMessage message = msg.raw().getSwiftMessage();
         List<Finding> findings = new ArrayList<>();
         Place header = new Place(msg, where, 1);
-        SwiftBlock1 b1 = message.getBlock1();
-        if (b1 != null) checkLength(findings, header, "Block 1", b1.getValue(), B1_LENGTH, B1_LENGTH);
-        SwiftBlock2 b2 = message.getBlock2();
-        if (b2 != null) {
-            int min = b2.isInput() ? B2_INPUT_MIN : B2_OUTPUT_LENGTH;
-            int max = b2.isInput() ? B2_INPUT_MAX : B2_OUTPUT_LENGTH;
-            checkLength(findings, header, "Block 2", b2.getValue(), min, max);
-        }
+        checkHeaders(findings, header, message.getBlock1(), message.getBlock2());
         SwiftBlock4 b4 = message.getBlock4();
-        if (b4 != null) {
-            List<Tag> tags = b4.getTags();
-            List<Integer> lines = fieldLines(msg.raw().message());
-            List<Place> places = new ArrayList<>(tags.size());
-            for (int i = 0; i < tags.size(); i++) {
-                places.add(i < lines.size() ? new Place(msg, where, lines.get(i)) : header);
-                checkTag(findings, places.get(i), tags.get(i));
-            }
-            if (b2 != null && "535".equals(b2.getMessageType())) {
-                checkSafekeepingPlaces(findings, places, tags);
-            }
-        }
+        if (b4 != null) checkBlock4(findings, msg, where, header, message.getBlock2(), b4);
         return findings;
+    }
+
+    private static void checkHeaders(List<Finding> findings, Place header, SwiftBlock1 b1, SwiftBlock2 b2) {
+        if (b1 != null) checkLength(findings, header, "Block 1", b1.getValue(), B1_LENGTH, B1_LENGTH);
+        if (b2 == null) return;
+        int min = b2.isInput() ? B2_INPUT_MIN : B2_OUTPUT_LENGTH;
+        int max = b2.isInput() ? B2_INPUT_MAX : B2_OUTPUT_LENGTH;
+        checkLength(findings, header, "Block 2", b2.getValue(), min, max);
+    }
+
+    /** The fields of Block 4, then the rules that need the message type from Block 2. */
+    private static void checkBlock4(List<Finding> findings, SwiftMessage msg, String where, Place header,
+                                    SwiftBlock2 b2, SwiftBlock4 b4) {
+        List<Tag> tags = b4.getTags();
+        List<Integer> lines = fieldLines(msg.raw().message());
+        List<Place> places = new ArrayList<>(tags.size());
+        for (int i = 0; i < tags.size(); i++) {
+            places.add(i < lines.size() ? new Place(msg, where, lines.get(i)) : header);
+            checkTag(findings, places.get(i), tags.get(i));
+        }
+        if (b2 == null) return;
+        String mt = b2.getMessageType();
+        if ("535".equals(mt)) checkSafekeepingPlaces(findings, places, tags);
+        checkQualifiers(findings, mt, places, tags);
+        NetworkRules.check(mt, tags, (index, key, args) -> addNetworkFinding(findings, places, index, key, args));
+    }
+
+    private static void addNetworkFinding(List<Finding> findings, List<Place> places, int index, String key,
+                                          Object[] args) {
+        Place place = places.get(Math.max(index, 0));
+        Object[] all = new Object[args.length + 1];
+        all[0] = place.label;
+        System.arraycopy(args, 0, all, 1, args.length);
+        findings.add(new Finding(place, tr(key, all)));
     }
 
     /** A holding (sequence FIN) of an MT535 while its tags are read. */
@@ -176,6 +203,48 @@ final class FormatCheck {
         String instrument = holding.instrument.isEmpty() ? "FIN " + number : holding.instrument;
         findings.add(new Finding(holding.place,
                 tr("format.errors.safekeeping", holding.place.label, instrument)));
+    }
+
+    /**
+     * The qualifier codes of a field, by message type, innermost sequence, tag and qualifier
+     * ({@link QualifierRules}); only for the message types that have rows.
+     */
+    private static void checkQualifiers(List<Finding> findings, String mt, List<Place> places, List<Tag> tags) {
+        if (!SCHEME_MESSAGES.contains(mt)) return;
+        Deque<String> sequences = new ArrayDeque<>();
+        for (int i = 0; i < tags.size(); i++) {
+            Tag tag = tags.get(i);
+            String name = tag.getName();
+            String value = tag.getValue() == null ? "" : tag.getValue().trim();
+            if ("16R".equals(name)) {
+                sequences.push(value);
+            } else if ("16S".equals(name)) {
+                if (!sequences.isEmpty()) sequences.pop();
+            } else {
+                checkQualifier(findings, places.get(i), mt, sequences.isEmpty() ? "" : sequences.peek(), name, value);
+            }
+        }
+    }
+
+    /** {@code :QUAL//CODE} of a field; a code with a data source scheme ({@code :QUAL/SCHEME/CODE}) is not checked, the scheme is reported. */
+    private static void checkQualifier(List<Finding> findings, Place place, String mt, String sequence,
+                                       String name, String value) {
+        Matcher m = QUALIFIED.matcher(value);
+        if (!m.find()) return;
+        String scheme = m.group(2).trim();
+        if (!scheme.isEmpty()) {
+            TagPatterns.Rule rule = PATTERNS.rule(name);
+            if (rule != null && rule.format().contains("[8c]")) {   // a mandatory scheme is nothing to point out
+                findings.add(new Finding(place, tr("format.errors.scheme", place.label, name, m.group(1), scheme, m.group(3))));
+            }
+            return;
+        }
+        Set<String> allowed = QUALIFIER_RULES.allowedCodes(mt, sequence, name, m.group(1));
+        if (allowed.isEmpty()) return;
+        String code = m.group(3);
+        if (allowed.contains(code.toUpperCase())) return;
+        findings.add(new Finding(place, tr("format.errors.qualifier", place.label, name, m.group(1), code,
+                String.join(", ", new java.util.TreeSet<>(allowed)))));
     }
 
     /** The line numbers, from 1, on which the fields of Block 4 start. */

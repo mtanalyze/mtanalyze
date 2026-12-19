@@ -71,7 +71,7 @@ public final class TagTable {
         for (String[] row : rows) {
             String tag = cell(row, 0);
             String qualifier = cell(row, 1);
-            String value = value(row);
+            String value = cell(row, 2);
             boolean blank = tag.isEmpty() && qualifier.isEmpty() && value.isEmpty();
             if (!blank) {
                 if (!TAG.matcher(tag).matches()) return Collections.emptyList();
@@ -79,12 +79,6 @@ public final class TagTable {
             }
         }
         return fields;
-    }
-
-    /** The value cell; a value of two parts may arrive in two cells: "KET" and "/XDWP". */
-    private static String value(String[] row) {
-        String rest = cell(row, 3);
-        return rest.startsWith("/") ? cell(row, 2) + rest : cell(row, 2);
     }
 
     /** Adds the field, or its value to the previous one when it continues that over a further line. */
@@ -110,15 +104,24 @@ public final class TagTable {
         start += ":" + qualifier;
         Matcher scheme = SCHEME.matcher(format);
         if (!scheme.matches()) return start + "//" + value;
-        // only the code, no scheme before the slash: "" and "/XDWP"
+        // only the code, no scheme before the slash: "" and "/EFGH"
         if (value.startsWith("/")) return start + "/" + value;
         boolean mandatory = "8c".equals(scheme.group(1));
-        // an optional scheme is there when the value has more parts than the format has after it
-        if (!mandatory && parts(value) <= parts(scheme.group(2).replace("(***)", ""))) {
+        if (!mandatory && !startsWithScheme(value, scheme.group(2).replace("(***)", ""))) {
             return start + "//" + value;
         }
-        // exports may pad the scheme to its 8 characters: "KET     /XDWP"
+        // exports may pad the scheme to its 8 characters: "ABCD    /EFGH"
         return start + "/" + PADDING.matcher(value).replaceFirst("/");
+    }
+
+    /**
+     * An optional scheme is there when the value has more parts than the format has after it,
+     * and, where that is just a code, the second part has the four characters of a code.
+     */
+    private static boolean startsWithScheme(String value, String format) {
+        String[] parts = value.split("/", -1);
+        if (parts.length <= parts(format)) return false;
+        return !"4!c".equals(format) || parts[1].length() == 4;
     }
 
     private static Field field(String tag) {

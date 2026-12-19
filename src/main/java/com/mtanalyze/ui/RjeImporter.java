@@ -17,6 +17,7 @@ package com.mtanalyze.ui;
 
 import static com.mtanalyze.util.I18n.tr;
 
+import com.mtanalyze.convert.Setr027ToMt515;
 import com.mtanalyze.model.SwiftMessage;
 import com.prowidesoftware.swift.io.RJEReader;
 import com.prowidesoftware.swift.model.mt.AbstractMT;
@@ -41,6 +42,8 @@ import java.util.function.UnaryOperator;
  * into an {@link ImportBatch}. Stops once {@code maxEntries} line items are loaded.
  */
 final class RjeImporter {
+
+    private static final String SEVERE_PREFIX = "[SEVERE ] ";
 
     private static final String DEFAULT_BIC = "BANKBEBBAXXX";
 
@@ -118,6 +121,20 @@ final class RjeImporter {
     private static ImportBatch read(Reader in, File file, int maxEntries) {
         ImportBatch batch = new ImportBatch();
         try (ProwideLogCapture cap = ProwideLogCapture.start()) {
+            try {
+                String all = readAll(in);
+                if (Setr027ToMt515.isSetr027(all)) {
+                    readSetr027(all, batch, file);
+                    batch.prowideLog.addAll(cap.stop());
+                    return batch;
+                }
+                in = new StringReader(all);
+            } catch (IOException ex) {
+                batch.errors++;
+                batch.prowideLog.add(SEVERE_PREFIX + ex.getMessage());
+                batch.prowideLog.addAll(cap.stop());
+                return batch;
+            }
             Iterator<String> messages = new RJEReader(in);
             while (messages.hasNext() && !batch.limitReached) {
                 String message = messages.next();
@@ -128,6 +145,26 @@ final class RjeImporter {
             batch.prowideLog.addAll(cap.stop());
         }
         return batch;
+    }
+
+    private static String readAll(Reader in) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        char[] buf = new char[8192];
+        int n;
+        while ((n = in.read(buf)) >= 0) sb.append(buf, 0, n);
+        return sb.toString();
+    }
+
+    /** An ISO 20022 setr.027 is converted to an MT 515 and then parsed like any other message. */
+    private static void readSetr027(String xml, ImportBatch batch, File file) {
+        try {
+            Setr027ToMt515.Result r = Setr027ToMt515.convert(xml);
+            for (String w : r.warnings()) batch.prowideLog.add("[WARNING] setr.027: " + w);
+            parseRecordInto(wrapBlock4(r.block4(), "515", null, null, Direction.OUTPUT), batch, file);
+        } catch (IllegalArgumentException ex) {
+            batch.errors++;
+            batch.prowideLog.add(SEVERE_PREFIX + ex.getMessage());
+        }
     }
 
     private static void parseRecordInto(String message, ImportBatch batch, File file) {
@@ -150,7 +187,7 @@ final class RjeImporter {
             batch.errors++;
             String text = ex.getMessage();
             if (text != null && !text.trim().isEmpty())
-                batch.prowideLog.add("[SEVERE ] " + text);
+                batch.prowideLog.add(SEVERE_PREFIX + text);
         }
     }
 

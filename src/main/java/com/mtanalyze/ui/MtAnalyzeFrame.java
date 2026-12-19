@@ -869,7 +869,7 @@ public class MtAnalyzeFrame extends JFrame {
          */
         int appendFromContent(String pasted) {
             String text = pasted.trim();
-            if (!text.contains("{1:")) {
+            if (!text.contains("{1:") && !com.mtanalyze.convert.Setr027ToMt515.isSetr027(text)) {
                 String table = TagTable.toBlock4(text);
                 if (table != null) text = table;
                 Block4Header header = promptBlock4Header();

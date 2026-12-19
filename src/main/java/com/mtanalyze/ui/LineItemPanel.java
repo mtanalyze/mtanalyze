@@ -405,6 +405,11 @@ public class LineItemPanel extends JPanel {
         if (rowLineItem != null) {
             String mtVal = rowLineItem.data().get(LineItemPanelModel.MT_COL_KEY);
             if (mtVal != null && mtVal.length() > 2) popup.add(makeIsoDocItem(mtVal));
+            if ("MT515".equals(mtVal)) popup.add(makeConvertSetr027Item(rowLineItem));
+            if (com.mtanalyze.convert.Mt54xToMt515.supports(mtVal)) {
+                popup.add(makeConvertMt515Item(rowLineItem, mtVal));
+                popup.add(makeConvertMt518Item(rowLineItem, mtVal));
+            }
         }
 
         popup.addSeparator();
@@ -461,6 +466,55 @@ public class LineItemPanel extends JPanel {
             }
         });
         return item;
+    }
+
+    private void showConversionError(RuntimeException ex) {
+        JOptionPane.showMessageDialog(this, tr("setr027.error", ex.getMessage()),
+            tr("common.error"), JOptionPane.ERROR_MESSAGE);
+    }
+
+    private JMenuItem makeConvertMt518Item(LineItem item, String mt) {
+        JMenuItem mi = new JMenuItem(tr("row.convertMt518"));
+        mi.setToolTipText(tr("row.convertMt518.tooltip", mt.substring(2)));
+        mi.addActionListener(ae -> {
+            try {
+                com.mtanalyze.convert.Mt515ToMt518.Result r =
+                    com.mtanalyze.convert.Mt515ToMt518.convertSettlementConfirmation(item.fullDisplaySequence().getTags(), mt);
+                Setr027Dialog.show(this, tr("mt518.title", mt.substring(2)), r.block4(), r.warnings(), "mt518.txt");
+            } catch (RuntimeException ex) {
+                showConversionError(ex);
+            }
+        });
+        return mi;
+    }
+
+    private JMenuItem makeConvertMt515Item(LineItem item, String mt) {
+        JMenuItem mi = new JMenuItem(tr("row.convertMt515"));
+        mi.setToolTipText(tr("row.convertMt515.tooltip", mt.substring(2)));
+        mi.addActionListener(ae -> {
+            try {
+                com.mtanalyze.convert.Mt54xToMt515.Result r =
+                    com.mtanalyze.convert.Mt54xToMt515.convert(item.fullDisplaySequence().getTags(), mt);
+                Setr027Dialog.show(this, tr("mt515.title", mt.substring(2)), r.block4(), r.warnings(), "mt515.txt");
+            } catch (RuntimeException ex) {
+                showConversionError(ex);
+            }
+        });
+        return mi;
+    }
+
+    private JMenuItem makeConvertSetr027Item(LineItem item) {
+        JMenuItem mi = new JMenuItem(tr("row.convertSetr027"));
+        mi.setToolTipText(tr("row.convertSetr027.tooltip"));
+        mi.addActionListener(ae -> {
+            try {
+                Setr027Dialog.show(this,
+                    com.mtanalyze.convert.Mt515ToSetr027.convert(item.fullDisplaySequence().getTags()));
+            } catch (RuntimeException ex) {
+                showConversionError(ex);
+            }
+        });
+        return mi;
     }
 
     // -----------------------------------------------------------------------

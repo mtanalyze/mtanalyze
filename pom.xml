@@ -6,7 +6,7 @@
 
     <groupId>com.mtanalyze</groupId>
     <artifactId>mtanalyze</artifactId>
-    <version>1.7.4</version>
+    <version>1.8.0</version>
     <packaging>jar</packaging>
 
     <name>MT Analyze</name>
@@ -45,6 +45,23 @@
             <groupId>com.prowidesoftware</groupId>
             <artifactId>pw-swift-core</artifactId>
             <version>SRU2025-9.6.9</version>
+        </dependency>
+        <!-- ISO 20022 (MX) model for the MT 515 -> setr.027 conversion. The 9.x line is built for
+             Java 8 and matches pw-swift-core 9.6.9; the 10.x line needs Java 11. -->
+        <dependency>
+            <groupId>com.prowidesoftware</groupId>
+            <artifactId>pw-iso20022</artifactId>
+            <version>SRU2025-9.7.0</version>
+        </dependency>
+        <!-- JAXB is no longer part of the JDK from Java 11 on; this provides javax.xml.bind.
+             2.3.9 is the last release of the javax line (4.x is jakarta and does not fit pw-iso20022 for Java 8).
+             Scanners report CVE-2026-92877 (XXE) for it, with no fixed version published. The only XML the
+             application reads with it is a pasted or loaded setr.027, and Setr027ToMt515 rejects any document
+             with a DOCTYPE or ENTITY declaration before it is parsed. Raise the version once a fix is released. -->
+        <dependency>
+            <groupId>org.glassfish.jaxb</groupId>
+            <artifactId>jaxb-runtime</artifactId>
+            <version>3.0.0</version>
         </dependency>
         <dependency>
             <groupId>com.formdev</groupId>
