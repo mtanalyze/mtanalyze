@@ -1,22 +1,23 @@
 # MT Analyze
 
-**English** | [Deutsch](README.de.md)
-
 [![Release Build](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml/badge.svg)](https://github.com/mtanalyze/mtanalyze/actions/workflows/release.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/com.mtanalyze/mtanalyze)](https://central.sonatype.com/artifact/com.mtanalyze/mtanalyze)
 [![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=mtanalyze_mtanalyze2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=mtanalyze_mtanalyze2)
 
 An open-source desktop tool for viewing SWIFT MT files.
 
-![MT Analyze screenshot](doc/images/gui.gif)
+![MT Analyze screenshot](doc/images/gui.png)
 
 ## Features
 
-- **One table for all line items** — open several files in tabs, each with its own filters, column layout and detail panel. A tab is named after its file, also after dropping a file onto it.
-- **Sequence designators from the SWIFT specification** — columns and detail rows use the sequence names of the message type (`A`, `A1`, `B1a`, `E1` ...), taken from the Prowide message classes.
+- **One table for all line items** — open several files in tabs, each with its own filters, column layout and detail panel.
+- **Sequence designators from the SWIFT specification** — columns and detail rows use the sequence names of the message type (`A`, `A1`, `B1a`, `E1` ...).
 - **Field meaning at a glance** — tooltips explain tags, qualifiers, components and qualifier values with the ISO 15022 description.
 - **Filters** — dropdown value lists per column.
 - **Detail panel** — Tags and Components of the selected line item, Source text, and a Notifications log.
+- **Validation** — fields are checked against the SWIFT format patterns, and qualifiers against their allowed codes. 
+- **MT 515 to ISO 20022 (`setr.027`)** — convert a trade confirmation to `setr.027.001.05` and back. 
+- **Settlement confirmations to MT 515 / MT 518** — convert MT 544–547 to MT 515 or MT 518.
 - **English and German** — choose the language of the user interface in Settings.
 
 ---
@@ -53,6 +54,8 @@ java -jar MT-Analyze-v<version>.jar
 ## Dependencies
 
 - **[Prowide Core](https://github.com/prowide/prowide-core)** SRU2025-9.6.9 (the Java 8 line) — SWIFT MT parsing (Apache 2.0)
+- **[Prowide ISO 20022](https://github.com/prowide/prowide-iso20022)** SRU2025-9.7.0 (the Java 8 line) — `setr.027` model for the MT 515 conversion (Apache 2.0)
+- **[JAXB Runtime](https://github.com/eclipse-ec4j/jaxb-ri)** 2.3.9 — XML binding for the ISO 20022 model (BSD-3-Clause)
 - **[FlatLaf](https://github.com/JFormDesigner/FlatLaf)** 3.7.2 — flat look and feel with dark mode (Apache 2.0)
 
 The full transitive dependency graph (SBOM), including versions pulled in indirectly, is visible on GitHub's [Dependency graph](https://github.com/mtanalyze/mtanalyze/network/dependencies). A standalone [CycloneDX](https://cyclonedx.org/) SBOM file can be generated locally with the optional `sbom` profile:
